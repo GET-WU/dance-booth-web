@@ -1,0 +1,181 @@
+// Package the same player and illustrations that the author sees, with only the latest
+// capture and the five selected tracks. The resulting file has no origin or server state.
+const appRoot = new URL('.', import.meta.url);
+const fallbackFrames = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11];
+const authorModules = new Set(['share-replay.js', 'memories.js']);
+const scriptReference = /((?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*))(['"])(\.\.?\/[^'"\n]+\.js(?:\?[^'"\n]*)?)\2/g;
+const stillExpression = /(['"])(?:\.\/)?art\/still-\1\s*\+\s*([\w$]+)\s*\+\s*(['"])\.webp\3/g;
+const artworkReference = /(['"])((?:\.\/)?art\/[\w.\-/]+\.(?:jpe?g|webp|png|svg|json|avif|ktx2|hdr))\1/g;
+
+function assetPath(reference, parent = 'index.html') {
+  const url = new URL(reference, new URL(parent, appRoot));
+  if (url.origin !== appRoot.origin || !url.pathname.startsWith(appRoot.pathname)) {
+    throw new Error('分享素材需要放喺專輯資料夾入面。');
+  }
+  return url.pathname.slice(appRoot.pathname.length);
+}
+
+async function read(path) {
+  const response = await fetch(new URL(path, appRoot), {cache:'reload'});
+  if (!response.ok) throw new Error('未能讀取專輯素材：' + path);
+  return response;
+}
+
+function asData(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function embeddedMedia(url) {
+  if (typeof url === 'string' && url.startsWith('data:')) return url;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('未能讀取本次重溫嘅素材。');
+  return asData(await response.blob());
+}
+
+async function selectedTracks(values) {
+  const tracks = Object.entries(values || {}).filter(([id, url]) => /^[1-5]$/.test(id) && url);
+  const entries = await Promise.all(tracks.map(async ([id, url]) => [id, await embeddedMedia(url)]));
+  return Object.fromEntries(entries);
+}
+
+async function replaceAsync(source, pattern, replace) {
+  const matches = [...source.matchAll(pattern)];
+  const values = await Promise.all(matches.map(match => replace(...match)));
+  let i = 0;
+  return source.replace(pattern, () => values[i++]);
+}
+
+function jsonForScript(value) {
+  // Imported photos, album text and module strings must stay inside the JSON script element.
+  return JSON.stringify(value).replace(/</g, '\\u003c');
+}
+
+function openOfflineAlbum() {
+  const packet = JSON.parse(document.querySelector('#replay-package').textContent);
+  window.PATERSON_SHARED = packet.memory;
+  window.PATERSON_ASSET = path => packet.assets[path.replace(/^\.\//, '')];
+  const urls = new Map();
+
+  // Install all module names together so dynamic imports and shared Three.js classes
+  // continue to resolve to one instance even for a file:// document.
+  const imports = {};
+  for (const [name, source] of Object.entries(packet.modules)) {
+    const blob = new Blob([source], {type:'text/javascript'});
+    const url = URL.createObjectURL(blob);
+    urls.set(name, url);
+    imports['paterson/' + name] = url;
+  }
+  const importMap = document.createElement('script');
+  importMap.type = 'importmap';
+  importMap.textContent = JSON.stringify({imports});
+  document.head.append(importMap);
+
+  const entry = document.createElement('script');
+  entry.type = 'module';
+  entry.src = urls.get(packet.entry);
+  document.body.append(entry);
+}
+
+// Returns a prepared File. The owner's Share button can pass it to Web Share under
+// a fresh user gesture, or offer a normal download where HTML attachments are unsupported.
+export async function shareReplay({photo, photos, songs}) {
+  if (!photo) throw new Error('影咗相先可以分享重溫版。');
+  const resources = new Map();
+  function asset(path) {
+    if (!resources.has(path)) resources.set(path, read(path).then(r => r.blob()).then(asData));
+    return resources.get(path);
+  }
+
+  async function stylesheet(path) {
+    const original = await (await read(path)).text();
+    const embedded = await replaceAsync(original, /@import\s+(?:url\(\s*)?['"]([^'"]+)['"]\s*\)?\s*;/gi,
+      async (_, ref) => stylesheet(assetPath(ref, path)));
+    return replaceAsync(embedded, /url\(\s*(['"]?)([^'")\n]*)\1\s*\)/gi, async (full, quote, ref) => {
+      if (/^(?:data:|#)/.test(ref)) return full;
+      return 'url("' + await asset(assetPath(ref, path)) + '")';
+    });
+  }
+
+  const runtimeAssets = new Set();
+  const modules = {};
+  const visited = new Set();
+  async function collect(path) {
+    if (visited.has(path)) return;
+    visited.add(path);
+    // Preserve module linkage for the player, without bundling author-only workflows.
+    if (authorModules.has(path)) {
+      const source = await (await read(path)).text();
+      const names = [...source.matchAll(/\bexport\s+(?:async\s+)?(?:function|class|const|let|var)\s+([\w$]+)/g)]
+        .map(match => match[1]);
+      modules[path] = 'function unavailable(){throw new Error("重溫版只供播放")}\n' +
+        'export default unavailable;\n' +
+        names.map(name => 'export const ' + name + '=unavailable;').join('\n');
+      return;
+    }
+    const original = await (await read(path)).text();
+    const pending = [];
+    let code = original.replace(scriptReference, (_, prefix, quote, ref) => {
+      const dependency = assetPath(ref, path);
+      pending.push(collect(dependency));
+      return prefix + JSON.stringify('paterson/' + dependency);
+    });
+    code = code.replace(stillExpression, (_, quote, value) => {
+      for (const frame of fallbackFrames) {
+        const path = 'art/still-' + frame + '.webp';
+        runtimeAssets.add(path);
+        pending.push(asset(path));
+      }
+      return "globalThis.PATERSON_ASSET('art/still-'+" + value + "+'.webp')";
+    });
+    code = code.replace(artworkReference, (_, quote, ref) => {
+      const key = assetPath(ref, path);
+      runtimeAssets.add(key);
+      pending.push(asset(key));
+      return 'globalThis.PATERSON_ASSET(' + JSON.stringify(key) + ')';
+    });
+    modules[path] = code;
+    await Promise.all(pending);
+  }
+
+  const source = await (await read('index.html')).text();
+  const doc = new DOMParser().parseFromString(source, 'text/html');
+  const entryNode = doc.querySelector('script[type="module"][src]');
+  if (!entryNode) throw new Error('未能識別專輯播放器。');
+  const entry = assetPath(entryNode.getAttribute('src'));
+  entryNode.remove();
+  const styleLinks = [...doc.querySelectorAll('link[rel="stylesheet"]')];
+  const [mainPhoto, trackPhotos, trackSongs] = await Promise.all([
+    embeddedMedia(photo), selectedTracks(photos), selectedTracks(songs),
+    collect(entry),
+    ...styleLinks.map(async link => {
+      const style = doc.createElement('style');
+      style.textContent = await stylesheet(assetPath(link.getAttribute('href')));
+      link.replaceWith(style);
+    })
+  ]);
+
+  const assets = {};
+  await Promise.all([...runtimeAssets].map(async path => {assets[path] = await asset(path)}));
+  // External media URLs and browser-local galleries are never needed for playback.
+  const policy = doc.createElement('meta');
+  policy.httpEquiv = 'Content-Security-Policy';
+  policy.content = "default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src data: blob:; base-uri 'none'; form-action 'none'";
+  doc.head.prepend(policy);
+  doc.title = '百德新街二周目 · 重溫';
+  const data = doc.createElement('script');
+  data.id = 'replay-package';
+  data.type = 'application/json';
+  data.textContent = jsonForScript({
+    entry, modules, assets, memory:{photo:mainPhoto, photos:trackPhotos, songs:trackSongs}
+  });
+  const bootstrap = doc.createElement('script');
+  bootstrap.textContent = '(' + openOfflineAlbum.toString() + ')();';
+  doc.body.append(data, bootstrap);
+  return new File(['<!doctype html>\n', doc.documentElement.outerHTML],
+    '百德新街二周目-炫彩記憶球.html', {type:'text/html'});
+}

@@ -181,9 +181,9 @@ function glassStock(){
      vec2 windowUV=vec2(dot(p,vec2(.82,.39))+dot(ray.xy,vec2(2.5,.98))-.82,
                         dot(p,vec2(-.39,.82))+dot(ray.xy,vec2(-.8,1.4)));
      float keyStrip=exp(-1.8*windowUV.x*windowUV.x-.22*windowUV.y*windowUV.y);
-     float scuff=wear*(.018+.72*keyStrip);
-     outgoingLight=mix(outgoingLight,vec3(1.,.91,.93),.78*keyStrip)+scuff*.48;
-     diffuseColor.a=clamp(.040+.39*keyStrip+.59*scuff,.03,.74);
+     float scuff=smoothstep(.012,.63,wear)*(.40+.60*keyStrip);
+     outgoingLight=mix(outgoingLight,vec3(1.,.91,.93),.78*keyStrip)+scuff*.91;
+     diffuseColor.a=clamp(.040+.39*keyStrip+.79*scuff,.03,.88);
      #include <opaque_fragment>`);
  };
  return mat;
@@ -304,12 +304,18 @@ function wing(){
   for(let j=0;j<sides;j++){
    const a=2*PI*j/sides,h=Math.cos(a)*r.x,z=Math.sin(a)*r.y;
    const x=c.x-d.y*h,y=c.y+d.x*h;
-   points.push(x,y,z);
+   // Low relief follows the skin rather than changing the three-joint silhouette.
+   const ripple=Math.sin(35*x-19*y+.9*Math.sin(17*y+5*z));
+   const blister=Math.max(0,Math.sin(49*x+12*y)*Math.cos(31*y-8*x+13*z));
+   points.push(x,y,z+(.005*ripple+.012*blister*blister)*Math.sin(a));
    const color=skin.clone().lerp(glaze,.28+.26*(1-Math.sin(a)));
-   // Two soft caramel marks follow the curved top like painted details on a vinyl toy.
+   const roasting=.5+.5*Math.sin(7*x-3*y+1.7*Math.sin(11*y+5*z));
+   color.lerp(toast,.28*roasting*roasting+.10*blister);
+   color.offsetHSL(0,0,.011*ripple);
+   // Broken contact marks over the shallower folds of the skin.
    for(const offset of [-.70,.015,.19]){
     const u=(x-offset-.79*(y-.10))/.039,v=(y-.095)/(offset>.1?.093:.135);
-    const edge=u*u+v*v;
+    const edge=u*u+v*v+.16*Math.sin(x*85+y*35);
     if(z>0&&edge<1.4)color.lerp(toast,.74*(1-T.MathUtils.smoothstep(edge,.55,1.4)));
    }
    colors.push(color.r,color.g,color.b);
@@ -322,7 +328,7 @@ function wing(){
  geom.setAttribute('position',new T.Float32BufferAttribute(points,3));
  geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));geom.setIndex(indices);geom.computeVertexNormals();
  const g=new T.Group();
- mesh(g,geom,new T.MeshPhysicalMaterial({vertexColors:true,roughness:.48,metalness:0,clearcoat:.22,clearcoatRoughness:.38}));
+ mesh(g,geom,new T.MeshPhysicalMaterial({vertexColors:true,roughness:.40,metalness:0,clearcoat:.46,clearcoatRoughness:.27}));
  return g;
 }
 const fxClock={value:0};
@@ -339,7 +345,7 @@ function memoryBall(multicolour=false){
   }`,
   fragmentShader:`varying vec2 disk;uniform float colours;void main(){
    float r=length(disk);
-   float a=.37*exp(-8.*max(r-.50,0.))*(1.-smoothstep(.76,.99,r));
+   float a=.54*exp(-6.5*max(r-.50,0.))*(1.-smoothstep(.76,.99,r));
    vec3 hue=mix(vec3(1.,.51,.07),mix(vec3(1.,.34,.43),vec3(.36,.90,.92),smoothstep(-.25,.58,disk.x)),colours);
    gl_FragColor=vec4(hue,a);
    #include <colorspace_fragment>
@@ -372,6 +378,13 @@ function memoryBall(multicolour=false){
     vec3 seed=fract(sin(vec3(dot(id,vec3(12.1,71.7,31.4)),dot(id,vec3(54.3,17.1,62.7)),dot(id,vec3(83.2,49.7,15.1))))*4375.1);
     float fleck=(1.-smoothstep(.08,.26,length(fract(cell)-(.23+.54*seed))))*smoothstep(.63,.90,seed.x);
     light=mix(light,vec3(1.,.97,.77),fleck*.44);
+    // Two curved streams circulate in the body at different depths and speeds.
+    float phase=4.3*(n.y+.45*n.x)+1.5*sin(2.7*n.x+1.6*n.z-time*.26)-time*.64;
+    float crest=.5+.5*cos(phase);
+    float thread=pow(crest,19.)*(.44+.56*face);
+    float under=pow(.5+.5*cos(phase*.84+2.5+.8*sin(3.*n.z+time*.20)),10.);
+    vec3 gleam=mix(vec3(1.,.93,.48),mix(vec3(1.,.76,.93),vec3(.69,1.,.98),ribbon),colours);
+    light=mix(light,gleam,.54*thread+.20*under);
     if(hasMemory>.5){
      vec2 at=.5+(.44*nv.xy+.04*n.xy)*crop;
      float luma=dot(texture2D(memory,at).rgb,vec3(.2126,.7152,.0722));

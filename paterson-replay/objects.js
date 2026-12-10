@@ -157,18 +157,23 @@ function mould(p,w,h,d,r,edge,material,z,x=0,y=0,railWidth=0){
  geo.translate(0,0,-d*.5+edge);
  return mesh(p,geo,material,x,y,z);
 }
+let caseWear;
 function glassStock(){
+ caseWear??=new T.TextureLoader().load(new URL('./art/case-wear.png',import.meta.url).href);
  const mat=new T.MeshPhysicalMaterial({color:'#f1d9e7',roughness:.23,metalness:0,clearcoat:.42,
    clearcoatRoughness:.078,transparent:true,opacity:.12,depthWrite:false,envMapIntensity:.28});
  // Approximate finite studio strip lights in the reflection. The point on the acrylic matters:
  // a large flat sheet sees its reflection sweep across the cover as it turns.
  mat.onBeforeCompile=shader=>{
+   shader.uniforms.caseWear={value:caseWear};
    shader.vertexShader='varying vec3 vMould;\n'+shader.vertexShader;
    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vMould=position;');
    shader.fragmentShader=`
      varying vec3 vMould;
-     float hash12(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+     uniform sampler2D caseWear;
    `+shader.fragmentShader;
+   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',
+     '#include <roughnessmap_fragment>\n float wear=texture2D(caseWear,vMould.xy/vec2(3.26,3.06)+.5).r; roughnessFactor=mix(roughnessFactor,.76,wear);');
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 eyeDir=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
      vec3 ray=reflect(-eyeDir,normalize(normal));
@@ -176,19 +181,7 @@ function glassStock(){
      vec2 windowUV=vec2(dot(p,vec2(.82,.39))+dot(ray.xy,vec2(2.5,.98))-.82,
                         dot(p,vec2(-.39,.82))+dot(ray.xy,vec2(-.8,1.4)));
      float keyStrip=exp(-1.8*windowUV.x*windowUV.x-.22*windowUV.y*windowUV.y);
-     // Isolated hairline arcs, with gradual starts/ends and pixel-aware softening.
-     float scuff=0.;
-     for(int i=0;i<15;i++){
-       float k=float(i)+1.;
-       vec2 origin=(vec2(hash12(vec2(k,2.)),hash12(vec2(k,9.)))-.5)*2.85;
-       vec2 dir=normalize(vec2(cos(k*2.41+.32),sin(k*2.41+.32)));
-       vec2 diff=p-origin;float along=dot(diff,dir),across=dot(diff,vec2(-dir.y,dir.x));
-       float len=.075+.32*hash12(vec2(k,7.));
-       float dist=abs(across-.18*along*along*sin(k));
-       float aa=max(.001,fwidth(across));
-       float line=(1.-smoothstep(.001,.0017+aa*.80,dist))*min(1.,.003/aa);
-       scuff+=line*(1.-smoothstep(len*.35,len,abs(along)))*(.12+.62*keyStrip);
-     }
+     float scuff=wear*(.018+.72*keyStrip);
      outgoingLight=mix(outgoingLight,vec3(1.,.91,.93),.78*keyStrip)+scuff*.48;
      diffuseColor.a=clamp(.040+.39*keyStrip+.59*scuff,.03,.74);
      #include <opaque_fragment>`);
@@ -293,22 +286,44 @@ function carousel(){
  return g;
 }
 function wing(){
- // Measured top and bottom silhouettes of the source image at equal X intervals.
- const outline=[[0.5271,0.5222],[0.5764,0.4754],[0.6084,0.4286],[0.6527,0.399],[0.665,0.367],[0.6847,0.335],[0.7389,0.33],[0.7611,0.335],[0.7759,0.3424],[0.803,0.3424],[0.8202,0.3448],[0.8645,0.3448],[0.8892,0.3424],[0.936,0.3424],[0.9507,0.3498],[0.9606,0.3522],[0.968,0.3571],[0.9803,0.3547],[0.9901,0.3621],[0.9951,0.3547],[0.9951,0.3473],[0.9828,0.3325],[0.9729,0.3227],[0.9803,0.3128],[0.9778,0.298],[0.9828,0.2685],[0.9778,0.2438],[0.9631,0.2143],[0.9483,0.1921],[0.931,0.1773],[0.9113,0.1675],[0.9064,0.1576],[0.9015,0.1478],[0.8842,0.1453],[0.8719,0.1453],[0.8202,0.1502],[0.8079,0.1601],[0.803,0.1626],[0.803,0.1773],[0.8005,0.1847],[0.8054,0.197],[0.8128,0.2069],[0.8202,0.2118],[0.8374,0.2266],[0.8424,0.2389],[0.8498,0.2389],[0.8571,0.2463],[0.8645,0.2611],[0.8744,0.2709],[0.8818,0.2783],[0.8842,0.2956],[0.8818,0.3103],[0.8842,0.3177],[0.8867,0.33],[0.8916,0.3473],[0.9064,0.3547],[0.9089,0.367],[0.9187,0.3842],[0.931,0.3916],[0.9286,0.4039],[0.931,0.4236],[0.931,0.4409],[0.9335,0.4458],[0.936,0.4729],[0.9384,0.4877],[0.9409,0.5049],[0.9433,0.5271],[0.9458,0.5419],[0.9483,0.5591],[0.9532,0.5764],[0.9532,0.5837],[0.9557,0.601],[0.9581,0.5936],[0.9557,0.5345],[0.9532,0.4828],[0.9433,0.4335],[0.931,0.3966],[0.9187,0.3768],[0.9039,0.3424],[0.8892,0.3177],[0.8793,0.298],[0.8645,0.2808],[0.835,0.2488],[0.8079,0.2291],[0.7759,0.2069],[0.734,0.1897],[0.6995,0.1675],[0.6675,0.1453],[0.6355,0.1256],[0.3842,0.1034],[0.3473,0.0837],[0.303,0.069],[0.2586,0.0591],[0.2192,0.0468],[0.1847,0.0271],[0.1256,0.0049],[0.0468,0.0222]];
- const tex=new T.TextureLoader().load(new URL('./art/roasted-wing.webp',import.meta.url).href);
- tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
- const positions=[],uv=[],faces=[],sides=42,width=2.20,height=width*0.49512;
- outline.forEach(([top,bottom],i)=>{
-  const x=i/(outline.length-1),middle=(top+bottom)/2,radius=(top-bottom)/2;
-  for(let j=0;j<=sides;j++){
-   const angle=j/sides*2*PI,v=middle+radius*Math.cos(angle);
-   const thickness=(.12+.16*Math.exp(-8*(x-.28)**2))*Math.pow(Math.max(0,radius*2),.73);
-   positions.push((x-.5)*width,(v-.5)*height,thickness*Math.sin(angle));uv.push(x,v);
-   if(i<outline.length-1&&j<sides){const k=i*(sides+1)+j;faces.push(k,k+1,k+sides+1,k+1,k+sides+2,k+sides+1)}
+ // One softly folded sweep: plump drumette, flatter double-boned middle, bent wingtip.
+ const sections=[
+  [-1.10,-.015,.023,.028],[-1.03,.032,.142,.14],[-.90,.102,.262,.235],
+  [-.75,.146,.323,.27],[-.54,.124,.286,.257],[-.37,.032,.242,.19],
+  [-.22,-.006,.302,.155],[.005,.045,.298,.16],[.25,.145,.257,.154],
+  [.46,.237,.21,.134],[.59,.238,.164,.12],[.66,.119,.136,.107],
+  [.76,-.04,.117,.085],[.91,-.197,.085,.060],[1.06,-.347,.046,.033],
+  [1.11,-.385,.009,.008]
+ ];
+ const curve=new T.CatmullRomCurve3(sections.map(([x,y])=>new T.Vector3(x,y,0)));
+ const radii=new T.CatmullRomCurve3(sections.map((v,i)=>new T.Vector3(v[2],v[3],i)));
+ const points=[],colors=[],indices=[],rings=105,sides=64;
+ const skin=new T.Color('#eaa65e'),glaze=new T.Color('#bc663c'),toast=new T.Color('#9d532f');
+ for(let i=0;i<=rings;i++){
+  const t=i/rings,c=curve.getPoint(t),d=curve.getTangent(t),r=radii.getPoint(t);
+  for(let j=0;j<sides;j++){
+   const a=2*PI*j/sides,h=Math.cos(a)*r.x,z=Math.sin(a)*r.y;
+   const x=c.x-d.y*h,y=c.y+d.x*h;
+   points.push(x,y,z);
+   const color=skin.clone().lerp(glaze,.28+.26*(1-Math.sin(a)));
+   // Two soft caramel marks follow the curved top like painted details on a vinyl toy.
+   for(const offset of [-.70,.015,.19]){
+    const u=(x-offset-.79*(y-.10))/.039,v=(y-.095)/(offset>.1?.093:.135);
+    const edge=u*u+v*v;
+    if(z>0&&edge<1.4)color.lerp(toast,.74*(1-T.MathUtils.smoothstep(edge,.55,1.4)));
+   }
+   colors.push(color.r,color.g,color.b);
+   if(i<rings){const k=i*sides+j,l=i*sides+(j+1)%sides;indices.push(k,l,k+sides,l,l+sides,k+sides)}
   }
- });
- const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(positions,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(faces);geom.computeVertexNormals();
- const g=new T.Group();mesh(g,geom,new T.MeshBasicMaterial({map:tex,alphaTest:.45,side:T.DoubleSide}));return g;
+ }
+ // Close both rounded tips.
+ for(let j=1;j<sides-1;j++)indices.push(0,j+1,j,rings*sides,rings*sides+j,rings*sides+j+1);
+ const geom=new T.BufferGeometry();
+ geom.setAttribute('position',new T.Float32BufferAttribute(points,3));
+ geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));geom.setIndex(indices);geom.computeVertexNormals();
+ const g=new T.Group();
+ mesh(g,geom,new T.MeshPhysicalMaterial({vertexColors:true,roughness:.48,metalness:0,clearcoat:.22,clearcoatRoughness:.38}));
+ return g;
 }
 const fxClock={value:0};
 function radiant(g,pearl,size,at,kind,phase){

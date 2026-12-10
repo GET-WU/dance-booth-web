@@ -6,7 +6,8 @@ export function mountTilt(button,status,aim){
  if(!mobile)return;
  const needsPermission=[O,M].some(api=>typeof api?.requestPermission==='function');
  let base=null,gravity=null,orientationTime=-Infinity,pending=false,explicit=false;
- let samples=0,started=false,attempted=false,reportTimer=0,clearTimer=0;
+ const intro=document.getElementById('tiltIntro');
+ let samples=0,reportTimer=0,clearTimer=0;
  const limit=x=>Math.max(-1,Math.min(1,x));
  function message(text){
   clearTimeout(clearTimer);status.textContent=text;status.hidden=false;
@@ -16,7 +17,7 @@ export function mountTilt(button,status,aim){
   if(!Number.isFinite(x)||!Number.isFinite(y))return;
   const angle=(screen.orientation?.angle??window.orientation??0)*Math.PI/180;
   aim(limit(x*Math.cos(angle)+y*Math.sin(angle)),limit(y*Math.cos(angle)-x*Math.sin(angle)),explicit);
-  if(samples++===0){clearTimeout(reportTimer);button.hidden=true;status.hidden=true}
+  if(samples++===0){if(intro.open)intro.close();clearTimeout(reportTimer);button.hidden=true;status.hidden=true}
  }
  function orientation(e){
   if(!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
@@ -29,7 +30,11 @@ export function mountTilt(button,status,aim){
   const a=e.accelerationIncludingGravity;if(!a||![a.x,a.y,a.z].every(Number.isFinite))return;
   gravity??=[a.x,a.y,a.z];update((a.x-gravity[0])*.30,((a.z-gravity[2])*.8+(a.y-gravity[1])*.55)*.30);
  }
- function listen(){if(started)return;started=true;window.addEventListener('deviceorientation',orientation);window.addEventListener('devicemotion',motion)}
+ function listen(){
+  // Re-register after approval for engines that suppress pre-permission listeners.
+  window.removeEventListener('deviceorientation',orientation);window.removeEventListener('devicemotion',motion);
+  window.addEventListener('deviceorientation',orientation);window.addEventListener('devicemotion',motion);
+ }
  function watch(){
   clearTimeout(reportTimer);reportTimer=setTimeout(()=>{
    if(samples)return;button.hidden=false;button.textContent='重試傾斜';
@@ -37,7 +42,7 @@ export function mountTilt(button,status,aim){
   },2600);
  }
  async function request(){
-  if(pending)return;attempted=true;explicit=true;pending=true;
+  if(pending)return;explicit=true;pending=true;
   try{
    const requests=[];
    for(const api of [O,M])if(typeof api?.requestPermission==='function'){
@@ -54,11 +59,11 @@ export function mountTilt(button,status,aim){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)reset()});
  button.onclick=request;
  if(needsPermission){
-  button.hidden=false;
-  const first=e=>{
-   if(!attempted&&e.isTrusted&&e.target!==button&&!e.target.closest('dialog'))request();
-  };
-  document.addEventListener('click',first,{capture:true});document.addEventListener('touchend',first,{capture:true,passive:true});
+  // Previously allowed Safari tabs can deliver samples without a new permission request.
+  listen();button.hidden=false;
+  document.getElementById('tiltAllow').onclick=()=>{intro.close();request()};
+  document.getElementById('tiltSkip').onclick=()=>intro.close();
+  if(!location.hash.startsWith('#/gallery'))intro.showModal();
  }else if(O||M){listen();watch()}
  let start=null;
  document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!e.target.closest('button,dialog,input,video'))start=[e.clientX,e.clientY]},{passive:true});

@@ -1,6 +1,6 @@
 import {openingMs,openingPose,insertionPose} from './opening.js';
 import * as T from './vendor/three.module.js';
-import {makeDisplay} from './objects.js?v=7.3';
+import {makeDisplay} from './objects.js?v=7.4';
 
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
@@ -64,6 +64,7 @@ export function gallery(host){
   all.forEach(m=>m.visible=false);
   const age=Math.max(0,now-start),enter=reduced?1:ease(age/900),exit=leaving&&!reduced?ease((now-leaving)/460):0;
   tx+=((reduced&&!directTilt?0:aimX)-tx)*.14;ty+=((reduced&&!directTilt?0:aimY)-ty)*.14;
+  const yaw=tx*.37,pitch=ty*.23;
   art.setTime?.(reduced?0:now/1000);
   const bob=reduced?0:Math.sin(now/1500)*3;
   const {width:zw,height:zh,x,y}=zone;
@@ -77,16 +78,16 @@ export function gallery(host){
    jewel.hinge.rotation.y=-lid*2.69;
    const closedSize=Math.min(zw*.84/3.35,zh*.86/3.3);
    const openSize=Math.min(zw*.83/6.0,zh*.61/3.2);
-   const closed=pose(x,y+bob,0,closedSize,-.16+ty*.23,tx*.37+.17,.115);
-   const open=pose(x+openSize*1.36,y-zh*.13,0,openSize,-.34+ty*.16,-.04+tx*.21,.015);
+   const closed=pose(x,y+bob,0,closedSize,-.16+pitch,yaw+.17,.115);
+   const open=pose(x+openSize*1.36,y-zh*.13,0,openSize,-.34+pitch,-.04+yaw,.015);
    const size=Math.min(zw*.70/2.72,zh*.65/2.72);
-   const hovering=framed(0,y+zh*.105,openSize*2.8,size,-.49+ty*.12,tx*.30,-.025);
+   const hovering=framed(0,y+zh*.105,openSize*2.8,size,-8*Math.PI/180+pitch,yaw,-.025);
    if(page<2){
     jewel.object.visible=true;place(jewel.object,open,closed,spread);
     if(focus>0){
      jewel.object.updateMatrixWorld(true);
      const center=jewel.object.worldToLocal(jewel.inner.getWorldPosition(new T.Vector3()));
-     const closeup=pose(x,y,0,Math.min(zw*.88/3.12,zh*.91/2.94),-.025+ty*.045,-(Math.PI-2.69)+tx*.055,-.012);
+     const closeup=pose(x,y,0,Math.min(zw*.88/3.12,zh*.91/2.94),-.025+pitch,-(Math.PI-2.69)+yaw,-.012);
      closeup.pos.sub(center.multiplyScalar(closeup.s).applyQuaternion(closeup.q));
      place(jewel.object,closeup,read(jewel.object),focus);
     }
@@ -117,14 +118,14 @@ export function gallery(host){
    }
   }else if(page>=3&&page<=7){
    const i=page-3,m=pages[i],b=bounds[i],s=Math.min(zw*(i===0?.94:.84)/b.paperWidth, Math.min(w*.95,zw*1.07)/b.size.x,zh*.98/b.size.y);
-   const rot=new T.Euler(-.075+ty*.20,tx*.34-(1-enter)*1.14+exit*1.32,[-.055,-.03,.04,-.07,.055][i]);
+   const rot=new T.Euler(-.075+pitch,yaw-(1-enter)*1.14+exit*1.32,[-.055,-.03,.04,-.07,.055][i]);
    const c=b.center.clone().multiplyScalar(s).applyEuler(rot);
    m.visible=true;m.scale.setScalar(s);m.rotation.copy(rot);
    m.position.set(x-c.x,y+bob-c.y-(1-enter)*h*.91+exit*h*.72,-c.z);
   }else if(page===9||page===10&&source===9&&age<900){
    const gather=page===9;const size=Math.min(zw/5.42,zh/2.98);
    stacked.slice(0,gather?6:5).forEach((m,i)=>{
-    const d=i-2.5;const to=pose(x+d*.53*size,y+(.20-Math.abs(d)*.14)*size+bob,i*size*.17,size*(i===0?.73:.93),-.10+ty*.17,.06+tx*.2,-d*.14);
+    const d=i-2.5;const to=pose(x+d*.53*size,y+(.20-Math.abs(d)*.14)*size+bob,i*size*.17,size*(i===0?.73:.93),-.10+pitch,.06+yaw,-d*.14);
     const fly=pose(x+Math.cos(i*1.15)*w*.9,y+Math.sin(i*1.15)*h*.8,0,to.s,-.16,1.15,-d*.35);
     if(gather){
      const lead=i===5&&fanAnchor;
@@ -136,9 +137,9 @@ export function gallery(host){
   }
   if(page===10||page===11||page===13){
    let to;
-   if(page===10){const s=Math.min(zw*.72/1.77,zh*.89/2.17);to=framed(x,y+bob,100,s,-.09+ty*.17,.12+tx*.25,-.105)}
+   if(page===10){const s=Math.min(zw*.72/1.77,zh*.89/2.17);to=framed(x,y+bob,100,s,-.09+pitch,.12+yaw,-.105)}
    if(page===11){const s=Math.min(w*.91/1.77,h*.82/2.17);to=framed(0,8,110,s,0,0,0)}
-   if(page===13){const s=Math.min(w*.57/1.77,h*.47/2.17);to=pose(-s*.23,h*.085,0,s,-.32+ty*.08,.12+tx*.12,-.19);
+   if(page===13){const s=Math.min(w*.57/1.77,h*.47/2.17);to=pose(-s*.23,h*.085,0,s,-.32+pitch,.12+yaw,-.19);
     const b=to.s*.52;orb.visible=true;orb.scale.setScalar(b);orb.position.set(mix(w*.75,b*1.18,ease(age/1250)),h*.085-b*1.38,b*1.32);orb.rotation.set(.18,-(1-ease(age/1250))*4,.25)}
    // Match the small printed photo in the last frame of the square film.
    const filmSize=Math.min(w,h*(h<=480?.86:.80));

@@ -58,3 +58,10 @@ body:is([data-page="14"],[data-page="15"]) .stage{visibility:hidden}
  main{min-height:100dvh;padding-left:max(clamp(17px,4vw,65px),env(safe-area-inset-left));padding-right:max(clamp(17px,4vw,65px),env(safe-area-inset-right))}
  body>.inkfield[aria-hidden]{inset:calc(0px - env(safe-area-inset-top,0px)) 0 calc(0px - env(safe-area-inset-bottom,0px));min-height:100lvh}
 }
+
+#tiltIntro{margin:auto auto max(22px,env(safe-area-inset-bottom));width:min(395px,calc(100% - 32px));border-radius:22px;background:#241c2df5;box-shadow:0 14px 52px #130c2260}
+#tiltIntro::backdrop{background:#100d163b}
+#tiltIntro h2{font-size:clamp(27px,7vw,35px);letter-spacing:-.05em}
+#tiltIntro p{margin:6px 0 19px;color:#f2e9e8}
+.tilt-choices{display:flex;align-items:center;gap:8px}.tilt-choices button{min-height:44px;border-radius:99px;padding:8px 14px;font-weight:750}
+#tiltAllow{color:#211b2a;background:#d8ff61;border:0}#tiltSkip{background:transparent;border:1px solid #fff5}

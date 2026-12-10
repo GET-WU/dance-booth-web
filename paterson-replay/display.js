@@ -1,6 +1,6 @@
 import {openingMs,openingPose,insertionPose} from './opening.js';
 import * as T from './vendor/three.module.js';
-import {makeDisplay} from './objects.js?v=7.2';
+import {makeDisplay} from './objects.js?v=7.3';
 
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
@@ -34,6 +34,7 @@ export function gallery(host){
  const all=[jewel.object,disc,...pages,...stacked,orb];
  let page=-1,source=-1,start=0,leaving=0,lastDraw=0,aimX=0,aimY=0,tx=0,ty=0;
  let origins=new Map(),w=1,h=1,zone;
+ let directTilt=false;
  let casePhase=0,phaseAtEntry=0,rewind=0,fanAnchor=null;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  function resize(){
@@ -41,7 +42,7 @@ export function gallery(host){
   renderer.setSize(w,h,false);
   const distance=1.9*Math.max(w,h);
   camera.aspect=w/h;camera.position.z=distance;camera.fov=T.MathUtils.radToDeg(2*Math.atan(h/(2*distance)));
-  camera.far=distance*6;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+  camera.near=distance*.12;camera.far=distance*3;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
   const box=document.getElementById('stageWrap').getBoundingClientRect();
   zone={x:box.left+box.width/2-w/2,y:h/2-box.top-box.height/2,width:box.width,height:box.height};
  }
@@ -62,7 +63,7 @@ export function gallery(host){
   if(!force&&now-lastDraw<32)return;lastDraw=now;
   all.forEach(m=>m.visible=false);
   const age=Math.max(0,now-start),enter=reduced?1:ease(age/900),exit=leaving&&!reduced?ease((now-leaving)/460):0;
-  tx+=((reduced?0:aimX)-tx)*.14;ty+=((reduced?0:aimY)-ty)*.14;
+  tx+=((reduced&&!directTilt?0:aimX)-tx)*.14;ty+=((reduced&&!directTilt?0:aimY)-ty)*.14;
   art.setTime?.(reduced?0:now/1000);
   const bob=reduced?0:Math.sin(now/1500)*3;
   const {width:zw,height:zh,x,y}=zone;
@@ -79,7 +80,7 @@ export function gallery(host){
    const closed=pose(x,y+bob,0,closedSize,-.16+ty*.23,tx*.37+.17,.115);
    const open=pose(x+openSize*1.36,y-zh*.13,0,openSize,-.34+ty*.16,-.04+tx*.21,.015);
    const size=Math.min(zw*.70/2.72,zh*.65/2.72);
-   const hovering=framed(0,y+zh*.105,openSize*2.8,size,.32+ty*.16,tx*.30,-.025);
+   const hovering=framed(0,y+zh*.105,openSize*2.8,size,-.49+ty*.12,tx*.30,-.025);
    if(page<2){
     jewel.object.visible=true;place(jewel.object,open,closed,spread);
     if(focus>0){
@@ -156,17 +157,19 @@ export function gallery(host){
     m.visible=true;place(m,exitPose,a,t);
    }
   }
-  if(feedSurface.visible)feedSurface.material.opacity=reduced?1:ease((now-feedStart)/360);
+  feedBlend.value=feed&&!reduced?ease((now-feedStart)/360):1;
   renderer.render(scene,camera);
  }
  const livePlane=card.children.find(o=>o.userData.print===6);
- const feedSurface=livePlane.clone();feedSurface.userData={};feedSurface.material=livePlane.material.clone();
- feedSurface.material.transparent=true;feedSurface.material.depthWrite=false;
- feedSurface.position.z+=.003;feedSurface.visible=false;card.add(feedSurface);
+ const barePrint=livePlane.material.map,feedBlend={value:1};
+ livePlane.material.onBeforeCompile=shader=>{
+  shader.uniforms.feedBlend=feedBlend;shader.fragmentShader='uniform float feedBlend;\n'+shader.fragmentShader;
+  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb=mix(vec3(.97),diffuseColor.rgb,feedBlend);');
+ };
  let feed=null,feedStart=0,frameToken=0,photoKey='';
  function setFeed(map){
-  const old=feed;feed=map;feedSurface.visible=!!map;feedSurface.material.map=map;
-  feedSurface.material.opacity=0;feedSurface.material.needsUpdate=true;feedStart=performance.now();old?.dispose();
+  const old=feed;feed=map;livePlane.material.map=map||barePrint;
+  livePlane.material.needsUpdate=true;feedBlend.value=map?0:1;feedStart=performance.now();old?.dispose();
  }
  function cameraFeed(video){
   frameToken++;photoKey='';
@@ -183,7 +186,7 @@ export function gallery(host){
  const imported=new Map();
  function crop(m,w,h){const r=w/h||1;if(r>1){m.repeat.x=1/r;m.offset.x=(1-m.repeat.x)/2}else{m.repeat.y=r;m.offset.y=(1-r)/2}}
  function photo(n,url){if(n<1||n>5)return;loader.load(url,m=>{m.colorSpace=T.SRGBColorSpace;crop(m,m.image.width,m.image.height);const old=imported.get(n);imported.set(n,m);for(const obj of [pages[n-1],stacked[n-1]])obj.traverse(o=>{if(o.userData.print===n){o.material.map=m;o.material.needsUpdate=true}});old?.dispose()})}
- function aim(a,b){aimX=Math.max(-1,Math.min(1,a));aimY=Math.max(-1,Math.min(1,b))}
+ function aim(a,b,direct=false){directTilt=direct;aimX=Math.max(-1,Math.min(1,a));aimY=Math.max(-1,Math.min(1,b))}
  function fadeResult(){
   if(reduced)return;
   const image=document.createElement('canvas'),source=renderer.domElement;

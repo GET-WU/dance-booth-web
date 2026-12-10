@@ -29,31 +29,6 @@ function contour(g,x,y,r,colors){
  g.strokeStyle=colors;g.lineWidth=1+2*s;g.stroke()}g.restore();
 }
 
-// Centre lines of individual marker strokes, drawn at paper resolution. The
-// small changes in width, lean and baseline keep repeated digits handwritten.
-const digits={
- '0':'M22 7 C6 7 1 55 14 59 C29 65 42 10 26 7 Q20 5 16 13',
- '1':'M8 21 Q18 14 24 7 L16 59',
- '2':'M5 23 C8 5 33 2 31 19 C28 32 10 47 4 57 Q15 54 29 56',
- '3':'M6 14 Q20 4 32 10 Q29 22 16 30 C40 25 27 63 6 56',
- '4':'M25 7 Q12 25 4 38 L34 35 M27 20 L20 60',
- '5':'M34 8 L13 10 L7 32 C32 18 37 52 17 58 Q8 61 4 54',
- '6':'M31 8 C10 16 -1 56 13 59 C30 65 38 27 20 31 Q10 34 7 42',
- '7':'M5 12 L34 7 Q23 27 12 59',
- '8':'M20 32 C-1 18 19 1 30 10 C41 24 6 37 7 51 C8 70 42 51 20 32',
- '9':'M30 20 C35 3 14 3 8 19 C2 39 20 39 31 16 Q28 35 13 60',
- '.':'M10 55 L11 57'
-};
-function handwriting(g,text,x,y,scale,seed){
- g.save();g.translate(x,y);g.scale(scale,scale);g.lineCap='round';g.lineJoin='round';
- for(const [i,c] of [...text].entries()){
-  g.save();g.translate(0,Math.sin(seed+i*1.7)*2.1);g.rotate(-.043+.041*Math.cos(seed+2*i));
-  const path=new Path2D(digits[c]);g.strokeStyle='#2c2634';g.lineWidth=5.4+.65*Math.sin(i+seed);g.stroke(path);
-  g.translate(.7,.4);g.lineWidth=2.2;g.strokeStyle='#231e28aa';g.stroke(path);g.restore();
-  g.translate(c==='.'?17:37,0);
- }
- g.restore();
-}
 function coverTexture(){return texture(900,900,(g,w,h)=>{
  g.fillStyle='#f6a7d2';g.fillRect(0,0,w,h);g.fillStyle='#c9fe35';g.fillRect(0,0,w,95);
  type(g,'PATERSON STREET',32,62,42,ink,950);type(g,'2026',735,62,42,ink,900);
@@ -201,12 +176,19 @@ function glassStock(){
      vec2 windowUV=vec2(dot(p,vec2(.82,.39))+dot(ray.xy,vec2(2.5,.98))-.82,
                         dot(p,vec2(-.39,.82))+dot(ray.xy,vec2(-.8,1.4)));
      float keyStrip=exp(-1.8*windowUV.x*windowUV.x-.22*windowUV.y*windowUV.y);
-     vec2 lanes=vec2(p.x*102.+p.y*11.,p.y*4.8-p.x*.28);
-     float strand=1.-smoothstep(.02,.16,abs(fract(lanes.x)-.5));
-     float scratch=strand*step(.938,hash12(floor(lanes)))*smoothstep(.03,.28,fract(lanes.y))*(1.-smoothstep(.62,.98,fract(lanes.y)));
-     float wornA=(1.-smoothstep(.002,.010,abs(p.y-.54+.28*p.x+.014*p.x*p.x)))*smoothstep(.15,.28,p.x)*(1.-smoothstep(.80,.97,p.x));
-     float wornB=(1.-smoothstep(.001,.004,abs(p.y-.57+.30*p.x)))*smoothstep(.31,.48,p.x)*(1.-smoothstep(.71,.79,p.x));
-     float scuff=(scratch+.45*wornA+.38*wornB)*(.27+.82*keyStrip+.25*abs(ray.x));
+     // Isolated hairline arcs, with gradual starts/ends and pixel-aware softening.
+     float scuff=0.;
+     for(int i=0;i<15;i++){
+       float k=float(i)+1.;
+       vec2 origin=(vec2(hash12(vec2(k,2.)),hash12(vec2(k,9.)))-.5)*2.85;
+       vec2 dir=normalize(vec2(cos(k*2.41+.32),sin(k*2.41+.32)));
+       vec2 diff=p-origin;float along=dot(diff,dir),across=dot(diff,vec2(-dir.y,dir.x));
+       float len=.075+.32*hash12(vec2(k,7.));
+       float dist=abs(across-.18*along*along*sin(k));
+       float aa=max(.001,fwidth(across));
+       float line=(1.-smoothstep(.001,.0017+aa*.80,dist))*min(1.,.003/aa);
+       scuff+=line*(1.-smoothstep(len*.35,len,abs(along)))*(.12+.62*keyStrip);
+     }
      outgoingLight=mix(outgoingLight,vec3(1.,.91,.93),.78*keyStrip)+scuff*.48;
      diffuseColor.a=clamp(.040+.39*keyStrip+.59*scuff,.03,.74);
      #include <opaque_fragment>`);
@@ -310,69 +292,23 @@ function carousel(){
  const h=horse(g,['#f9e3cb','#e7c9b2','#edd6aa','#eee3d2','#efb9af'][i]);h.position.set(x,-.12+.13*Math.cos(a),z);h.rotation.y=-a-PI/2}
  return g;
 }
-function roastSkin(){
- let seed=7183;
- function random(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
- const glaze=texture(768,512,(ctx,w,h)=>{
-   ctx.fillStyle='#c47632';ctx.fillRect(0,0,w,h);
-   // Blotched browning, soft grill contact, tiny blisters and rendered skin relief.
-   for(let i=0;i<900;i++){
-     const x=random()*w,y=random()*h,r=4+48*random();
-     const col=i%4===0?'136,58,24':i%3===0?'255,193,96':'167,81,35';
-     const stain=ctx.createRadialGradient(x,y,0,x,y,r);
-     stain.addColorStop(0,'rgba('+col+',.33)');stain.addColorStop(1,'rgba('+col+',0)');
-     ctx.fillStyle=stain;ctx.fillRect(x-r,y-r,r*2,r*2);
-   }
-   for(let n=0;n<9;n++){
-     const x=32+n*87+17*Math.sin(n*3.1),y=370+34*Math.sin(n*2.7);
-     ctx.save();ctx.translate(x,y);ctx.rotate(-.51+n%3*.13);ctx.scale(.72+.35*random(),2.4+2.1*random());
-     const scar=ctx.createRadialGradient(0,0,0,0,0,10);
-     scar.addColorStop(0,'#3d2018');scar.addColorStop(.33,'#632a15dc');scar.addColorStop(1,'#6b381800');
-     ctx.fillStyle=scar;ctx.fillRect(-10,-10,20,20);ctx.restore();
-   }
-   for(let i=0;i<8700;i++){
-     const x=random()*w,y=random()*h,r=.42+2.4*random();
-     ctx.beginPath();ctx.ellipse(x,y,r,r*.72,random()*PI,0,2*PI);
-     ctx.fillStyle=i%5===0?'rgba(83,33,14,.37)':'rgba(254,199,104,.32)';ctx.fill();
-   }
- });
- const bumps=texture(256,256,(ctx,w,h)=>{
-   ctx.fillStyle='#969696';ctx.fillRect(0,0,w,h);
-   for(let i=0;i<1500;i++){const x=random()*w,y=random()*h,r=.55+2*random();
-     const c=Math.round(35+100*random());ctx.fillStyle='rgb('+c+','+c+','+c+')';
-     ctx.beginPath();ctx.ellipse(x,y,r,r*.72,0,0,PI*2);ctx.fill()}
- });
- return new T.MeshPhysicalMaterial({map:glaze,bumpMap:bumps,bumpScale:.014,roughness:.40,metalness:0,
-   clearcoat:.37,clearcoatRoughness:.26,side:T.DoubleSide});
-}
 function wing(){
- const g=new T.Group(),skin=roastSkin();
- // Each cut has a different cross-section. Fold the wingtip under the flat,
- // with a full drumette meeting the wide two-bone section at the elbow.
- function section(rows,offset){
-  const line=new T.CatmullRomCurve3(rows.map(([x,y,z])=>new T.Vector3(x,y,z)));
-  const xyz=[],uv=[],tri=[],steps=44,sides=36;
-  for(let i=0;i<=steps;i++){
-   const t=i/steps,k=t*(rows.length-1),j=Math.min(Math.floor(k),rows.length-2),f=k-j;
-   const p=line.getPoint(t),d=line.getTangent(t),l=Math.hypot(d.x,d.y);
-   const width=T.MathUtils.lerp(rows[j][3],rows[j+1][3],f),depth=T.MathUtils.lerp(rows[j][4],rows[j+1][4],f);
-   for(let n=0;n<=sides;n++){
-    const a=n/sides*2*PI,c=Math.cos(a),r=1+.028*Math.sin(6*a+6*t)+.016*Math.cos(11*a-8*t);
-    xyz.push(p.x-d.y/l*width*c*r,p.y+d.x/l*width*c*r,p.z+depth*Math.sin(a)*r);
-    uv.push(.065+t*.87,n/sides+offset);
-    if(i<steps&&n<sides){const v=i*(sides+1)+n;tri.push(v,v+1,v+sides+1,v+1,v+sides+2,v+sides+1)}
-   }
+ // Measured top and bottom silhouettes of the source image at equal X intervals.
+ const outline=[[0.5271,0.5222],[0.5764,0.4754],[0.6084,0.4286],[0.6527,0.399],[0.665,0.367],[0.6847,0.335],[0.7389,0.33],[0.7611,0.335],[0.7759,0.3424],[0.803,0.3424],[0.8202,0.3448],[0.8645,0.3448],[0.8892,0.3424],[0.936,0.3424],[0.9507,0.3498],[0.9606,0.3522],[0.968,0.3571],[0.9803,0.3547],[0.9901,0.3621],[0.9951,0.3547],[0.9951,0.3473],[0.9828,0.3325],[0.9729,0.3227],[0.9803,0.3128],[0.9778,0.298],[0.9828,0.2685],[0.9778,0.2438],[0.9631,0.2143],[0.9483,0.1921],[0.931,0.1773],[0.9113,0.1675],[0.9064,0.1576],[0.9015,0.1478],[0.8842,0.1453],[0.8719,0.1453],[0.8202,0.1502],[0.8079,0.1601],[0.803,0.1626],[0.803,0.1773],[0.8005,0.1847],[0.8054,0.197],[0.8128,0.2069],[0.8202,0.2118],[0.8374,0.2266],[0.8424,0.2389],[0.8498,0.2389],[0.8571,0.2463],[0.8645,0.2611],[0.8744,0.2709],[0.8818,0.2783],[0.8842,0.2956],[0.8818,0.3103],[0.8842,0.3177],[0.8867,0.33],[0.8916,0.3473],[0.9064,0.3547],[0.9089,0.367],[0.9187,0.3842],[0.931,0.3916],[0.9286,0.4039],[0.931,0.4236],[0.931,0.4409],[0.9335,0.4458],[0.936,0.4729],[0.9384,0.4877],[0.9409,0.5049],[0.9433,0.5271],[0.9458,0.5419],[0.9483,0.5591],[0.9532,0.5764],[0.9532,0.5837],[0.9557,0.601],[0.9581,0.5936],[0.9557,0.5345],[0.9532,0.4828],[0.9433,0.4335],[0.931,0.3966],[0.9187,0.3768],[0.9039,0.3424],[0.8892,0.3177],[0.8793,0.298],[0.8645,0.2808],[0.835,0.2488],[0.8079,0.2291],[0.7759,0.2069],[0.734,0.1897],[0.6995,0.1675],[0.6675,0.1453],[0.6355,0.1256],[0.3842,0.1034],[0.3473,0.0837],[0.303,0.069],[0.2586,0.0591],[0.2192,0.0468],[0.1847,0.0271],[0.1256,0.0049],[0.0468,0.0222]];
+ const tex=new T.TextureLoader().load(new URL('./art/roasted-wing.webp',import.meta.url).href);
+ tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+ const positions=[],uv=[],faces=[],sides=42,width=2.20,height=width*0.49512;
+ outline.forEach(([top,bottom],i)=>{
+  const x=i/(outline.length-1),middle=(top+bottom)/2,radius=(top-bottom)/2;
+  for(let j=0;j<=sides;j++){
+   const angle=j/sides*2*PI,v=middle+radius*Math.cos(angle);
+   const thickness=(.12+.16*Math.exp(-8*(x-.28)**2))*Math.pow(Math.max(0,radius*2),.73);
+   positions.push((x-.5)*width,(v-.5)*height,thickness*Math.sin(angle));uv.push(x,v);
+   if(i<outline.length-1&&j<sides){const k=i*(sides+1)+j;faces.push(k,k+1,k+sides+1,k+1,k+sides+2,k+sides+1)}
   }
-  const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(xyz,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(tri);geom.computeVertexNormals();mesh(g,geom,skin);
- }
- section([[-.98,-.12,0,.015,.02],[-.88,-.21,0,.19,.14],[-.57,-.27,0,.27,.19],[-.15,-.28,.02,.30,.22],[.32,-.25,.02,.28,.19],[.67,-.20,.01,.23,.17],[.84,-.09,0,.15,.13],[.86,-.01,0,.014,.02]],0);
- section([[.86,-.08,.02,.02,.02],[.75,-.09,.03,.17,.16],[.53,.02,.04,.185,.18],[.24,.20,.08,.25,.23],[-.07,.32,.12,.33,.30],[-.38,.36,.13,.36,.32],[-.62,.32,.10,.255,.22],[-.76,.25,.08,.12,.11],[-.83,.23,.07,.02,.025]],.05);
- section([[-.86,-.14,-.02,.02,.035],[-.96,-.19,-.03,.15,.13],[-1.01,-.34,-.04,.12,.09],[-.88,-.48,-.05,.105,.075],[-.60,-.55,-.05,.092,.059],[-.31,-.55,-.055,.061,.039],[-.08,-.50,-.06,.015,.012]],.10);
- // A continuous fold of browned skin spans the elbow and partly covers
- // the parallel bones, giving the silhouette its characteristic triangular web.
- section([[-.54,-.11,-.075,.02,.025],[-.37,-.05,-.07,.19,.10],[.02,-.015,-.055,.245,.14],[.40,-.025,-.035,.19,.15],[.69,-.08,-.02,.13,.11],[.78,-.11,-.015,.02,.02]],-.10);
- const bone=surface('#d8b087',.68,0);ball(g,.075,.065,.065,bone,-.79,.25,.07);
- g.rotation.z=.12;return g;
+ });
+ const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(positions,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(faces);geom.computeVertexNormals();
+ const g=new T.Group();mesh(g,geom,new T.MeshBasicMaterial({map:tex,alphaTest:.45,side:T.DoubleSide}));return g;
 }
 const fxClock={value:0};
 function radiant(g,pearl,size,at,kind,phase){
@@ -478,6 +414,8 @@ export function makeDisplay(renderer){
    shade.addColorStop(0,'#d5d3d0');shade.addColorStop(.52,'#eae7e2');shade.addColorStop(1,'#d8d5d3');
    ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
  });
+ const markerAtlas=new T.TextureLoader().load(new URL('./art/marker-ink.webp',import.meta.url).href);
+ markerAtlas.colorSpace=T.SRGBColorSpace;markerAtlas.anisotropy=4;
  const stock=surface(paper,.92,.01);
  const pearl=new T.MeshPhysicalMaterial({color:'#fffdfa',roughness:.25,metalness:.06,
    clearcoat:.9,clearcoatRoughness:.13,iridescence:.95,iridescenceIOR:1.38,iridescenceThicknessRange:[160,390]});
@@ -502,6 +440,10 @@ export function makeDisplay(renderer){
   const original=mat.onBeforeCompile;
   mat.onBeforeCompile=function(shader,renderer){
    original.call(this,shader,renderer);
+   shader.uniforms.markerInk={value:markerAtlas};
+   shader.vertexShader='attribute float sheetNumber; varying float inkRow;\n'+shader.vertexShader;
+   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n inkRow=sheetNumber;');
+   shader.fragmentShader='uniform sampler2D markerInk; varying float inkRow;\n'+shader.fragmentShader;
    if(mat===stock){
     shader.vertexShader='attribute vec2 sheetCoord; varying vec2 vSheet;\n'+shader.vertexShader;
     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vSheet=sheetCoord;');
@@ -513,6 +455,10 @@ export function makeDisplay(renderer){
     float pit=1.-smoothstep(.11,.30+aa*.20,length(p));
     float lip=1.-smoothstep(.07,.23+aa*.20,length(p-vec2(.09,-.11)));
     outgoingLight*=1.+(.09*lip-.16*pit)*(1.-smoothstep(.48,1.05,aa));
+    vec2 label=(vSheet-vec2(-.795,-.97))/vec2(1.59,.30);
+    if(all(greaterThanEqual(label,vec2(0.)))&&all(lessThanEqual(label,vec2(1.)))){
+     vec4 ink=texture2D(markerInk,vec2(label.x,(6.-inkRow+label.y)/5.));outgoingLight=mix(outgoingLight,ink.rgb,ink.a);
+    }
     #include <opaque_fragment>`);
   };
  }
@@ -524,16 +470,17 @@ export function makeDisplay(renderer){
    if(n===1)return jewelAlbum(catalog);
    // The stock, raised border and recessed emulsion remain separate meshes.
    const finish=n===6?pearl:stock;
-   box(g,1.77,2.17,.036,finish);
-   const sheet=g.children[0].geometry,vertex=sheet.attributes.position,coords=[];
+   // Cut a real aperture in the stock. No paper face sits behind the emulsion.
+   const frame=new T.Shape();frame.moveTo(-.885,-1.085);frame.lineTo(.885,-1.085);frame.lineTo(.885,1.085);frame.lineTo(-.885,1.085);frame.closePath();
+   const hole=new T.Path();hole.moveTo(-.79,-.605);hole.lineTo(-.79,.945);hole.lineTo(.79,.945);hole.lineTo(.79,-.605);hole.closePath();frame.holes.push(hole);
+   const sheet=new T.ExtrudeGeometry(frame,{depth:.036,bevelEnabled:false});sheet.translate(0,0,-.018);
+   const vertex=sheet.attributes.position,coords=[];
    for(let i=0;i<vertex.count;i++)coords.push(vertex.getX(i),vertex.getY(i));
    sheet.setAttribute('sheetCoord',new T.Float32BufferAttribute(coords,2));
-   const img=tile(g,1.58,1.55,n===6?whiteCore:emulsion,0,.17,.020);
+   sheet.setAttribute('sheetNumber',new T.Float32BufferAttribute(new Float32Array(vertex.count).fill(n),1));
+   mesh(g,sheet,finish);
+   const img=tile(g,1.58,1.55,n===6?whiteCore:emulsion,0,.17,.015);
    img.userData.print=n;
-   const footer=texture(768,144,ctx=>{
-    handwriting(ctx,'0'+n,13,29,1.28,n);handwriting(ctx,n===6?'12.19':story.tracks[n-1].date,[3,4].includes(n)?133:556,40,[3,4].includes(n)?.88:1.06,n+8);
-   });
-   const stamp=tile(g,1.59,.30,footer,0,-.82,.022);stamp.material.transparent=true;stamp.material.depthWrite=false;
    return g;
  }
  function composition(n){

@@ -119,12 +119,20 @@ export function mountFlowField(host=document.querySelector('.inkfield')){
   im.src=source.replace(/^url\(["']?|["']?\)$/g,'');
   try{await im.decode();if(id!==revision||stopped)return;engine.setImage(im);ready=true;last=-Infinity;schedule()}catch{}
  }
+ const theme=document.querySelector('meta[name="theme-color"]');
+ let previousTop,previousBottom;
+ function tint(s){
+  const hex=(i,strength)=>'#'+s.slice(i,i+3).map(v=>Math.round(255*v*strength).toString(16).padStart(2,'0')).join('');
+  const top=hex(4,.50),bottom=hex(7,.28);
+  if(top!==previousTop){if(theme)theme.content=top;document.documentElement.style.backgroundColor=top;previousTop=top}
+  if(bottom!==previousBottom){document.body.style.backgroundColor=bottom;previousBottom=bottom}
+ }
  function change(){from=current.slice();to=state(Number(document.body.dataset.page));start=time;last=-Infinity;schedule()}
  function schedule(){if(!raf&&!stopped&&!document.hidden)raf=requestAnimationFrame(draw)}
  function draw(now){raf=0;if(document.hidden||stopped)return;
   if(previous)time+=Math.min(.12,(now-previous)/1000);previous=now;
   const v=reduced.matches?1:smooth((time-start)/1.15);current=from.map((a,i)=>a+(to[i]-a)*v);
-  if(ready&&now-last>=engine.interval){engine.draw(current,reduced.matches?0:time);canvas.style.opacity='1';last=now}
+  if(ready&&now-last>=engine.interval){tint(current);engine.draw(current,reduced.matches?0:time);canvas.style.opacity='1';last=now}
   if(!reduced.matches)schedule();
  }
  function visible(){previous=0;if(!document.hidden)schedule()}

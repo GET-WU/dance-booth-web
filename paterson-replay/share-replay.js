@@ -144,6 +144,7 @@ export async function shareReplay({photo, photos, songs}) {
 
   const source = await (await read('index.html')).text();
   const doc = new DOMParser().parseFromString(source, 'text/html');
+  doc.querySelector('link[rel=manifest]')?.remove();
   const entryNode = doc.querySelector('script[type="module"][src]');
   if (!entryNode) throw new Error('未能識別專輯播放器。');
   const entry = assetPath(entryNode.getAttribute('src'));

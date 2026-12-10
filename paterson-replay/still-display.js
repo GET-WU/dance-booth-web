@@ -25,7 +25,7 @@ export function flatGallery(host){
  }
  function arrange(){
   const a=rect(),w=innerWidth,h=innerHeight;
-  if(page>=3&&page<=7)put(still,a.x,a.y,Math.min(a.w,a.h),0,xTilt*8);
+  if(page>=3&&page<=7)put(still,a.x,a.y,Math.min(a.w,a.h),0,xTilt*13,-yTilt*11);
   if(page===0||page===1){
    const goal=page,elapsed=(performance.now()-time)/openingMs;
    opening=reduced?(page===1&&performance.now()-time<2450?.5:goal):entry+Math.sign(goal-entry)*Math.min(Math.abs(goal-entry),elapsed);
@@ -39,15 +39,15 @@ export function flatGallery(host){
     still.style.opacity=String(1-spread);
    }else still.hidden=true;
    const seatedX=trayX+trayWidth*.23,seatedSize=trayWidth*.415;
-   put(disc,mix(seatedX,a.x,float),mix(trayY-lift*a.h*.10,a.y-a.h*.105,float),mix(seatedSize,Math.min(a.w*.70,a.h*.65),float),-2*float,xTilt*8,-18*float);
+   put(disc,mix(seatedX,a.x,float),mix(trayY-lift*a.h*.10,a.y-a.h*.105,float),mix(seatedSize,Math.min(a.w*.70,a.h*.65),float),-2*float,xTilt*8,28*float);
    disc.style.opacity=String(smooth((opening-.16)/.065));disc.hidden=opening<=.16;
   }
   if(page===2){
    const sz=Math.min(a.w*.7,a.h*.65),{align,hand,motor}=insertionPose(rewind);
-   put(disc,mix(a.x,w/2,align),mix(mix(a.y-a.h*.105,h,hand),h+sz*.55,motor),sz,-2*(1-align),xTilt*8*(1-align),-18*(1-align));
+   put(disc,mix(a.x,w/2,align),mix(mix(a.y-a.h*.105,h,hand),h+sz*.55,motor),sz,-2*(1-align),xTilt*8*(1-align),28*(1-align));
   }
-  if(page===9){const s=Math.min(a.w/5.42,a.h/3);cards.forEach((el,i)=>{const d=i-2.5;put(el,a.x+d*.53*s,a.y+Math.abs(d)*s*.14,s*(i===0?2.02:1.65),d*8,xTilt*7)})}
-  if(page===10)put(frame,a.x,a.y,Math.min(a.w*.72,a.h*.72),6,xTilt*11);
+  if(page===9){const s=Math.min(a.w/5.42,a.h/3);cards.forEach((el,i)=>{const d=i-2.5;put(el,a.x+d*.53*s,a.y+Math.abs(d)*s*.14,s*(i===0?2.02:1.65),d*8,xTilt*10,-yTilt*9)})}
+  if(page===10)put(frame,a.x,a.y,Math.min(a.w*.72,a.h*.72),6,xTilt*15,-yTilt*12);
   if(page===11)put(frame,w/2,h/2,Math.min(w*.91,h*.67));
   if(page===13){const s=Math.min(w*.57,h*.38);put(frame,w*.5-s*.11,h*.43,s,12);put(orb,w*.5+s*.36,h*.43+s*.40,s*.55)}
  }
@@ -95,7 +95,7 @@ export function flatGallery(host){
  function photo(n,url){photos[n]=url;let im=cards[n-1].querySelector('.baked-photo');if(!im){im=new Image();im.className='baked-photo';cards[n-1].append(im)}im.src=url;showStill()}
  function cameraFeed(video){live.hidden=!video;live.srcObject=video?.srcObject||null;if(video){overlay.hidden=true;live.play().catch(()=>{})}else live.pause()}
  function printPhoto(url){overlay.hidden=!url;if(url){overlay.src=url;live.hidden=true}}
- function aim(x,y){xTilt=x;yTilt=y;if(!reduced)arrange()}
+ function aim(x,y,direct=false){if(reduced&&!direct)return;xTilt=x;yTilt=y;arrange()}
  window.addEventListener('resize',arrange);
  return {setPage,exitPage,discTop:()=>disc.getBoundingClientRect().top,canInsert:()=>opening>=.999,rewindTo(t){rewind=t},imageWindow(){return frame.querySelector('.baked-photo').getBoundingClientRect()},render(){if(page<=2)arrange()},photo,aim,cameraFeed,printPhoto};
 }

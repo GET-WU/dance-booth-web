@@ -1,6 +1,7 @@
+import {tiltAngle} from './tilt.js?v=7.6';
 import {openingMs,openingPose,insertionPose} from './opening.js';
 import * as T from './vendor/three.module.js';
-import {makeDisplay} from './objects.js?v=7.5';
+import {makeDisplay} from './objects.js?v=7.6';
 
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
@@ -64,7 +65,7 @@ export function gallery(host){
   all.forEach(m=>m.visible=false);
   const age=Math.max(0,now-start),enter=reduced?1:ease(age/900),exit=leaving&&!reduced?ease((now-leaving)/460):0;
   tx+=((reduced&&!directTilt?0:aimX)-tx)*.14;ty+=((reduced&&!directTilt?0:aimY)-ty)*.14;
-  const yaw=tx*.37,pitch=ty*.23;
+  const yaw=tx*tiltAngle.yaw,pitch=ty*tiltAngle.pitch;
   art.setTime?.(reduced?0:now/1000);
   const bob=reduced?0:Math.sin(now/1500)*3;
   const {width:zw,height:zh,x,y}=zone;
@@ -117,7 +118,10 @@ export function gallery(host){
 
    }
   }else if(page>=3&&page<=7){
-   const i=page-3,m=pages[i],b=bounds[i],s=Math.min(zw*(i===0?.94:.84)/b.paperWidth, Math.min(w*.95,zw*1.07)/b.size.x,zh*.98/b.size.y);
+   const i=page-3,m=pages[i],b=bounds[i];
+   // The speaker sits behind the print and swings outward under a strong turn.
+   const clearance=i===1?1-.09*ease((Math.abs(tx)-.36)/.64):1;
+   const s=clearance*Math.min(zw*(i===0?.94:.84)/b.paperWidth, Math.min(w*.95,zw*1.07)/b.size.x,zh*.98/b.size.y);
    const rot=new T.Euler(-.075+pitch,yaw-(1-enter)*1.14+exit*1.32,[-.055,-.03,.04,-.07,.055][i]);
    const c=b.center.clone().multiplyScalar(s).applyEuler(rot);
    m.visible=true;m.scale.setScalar(s);m.rotation.copy(rot);

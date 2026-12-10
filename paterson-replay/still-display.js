@@ -1,5 +1,6 @@
+import {tiltAngle} from './tilt.js?v=7.6';
 import {openingMs,openingPose,insertionPose} from './opening.js';
-import {compositePrints,resultOrb} from './print-fallback.js?v=7.5';
+import {compositePrints,resultOrb} from './print-fallback.js?v=7.6';
 
 // These are transparent studio renders of the same meshes, used on devices without WebGL.
 const prints=['art/print-01.webp','art/print-02.webp','art/print-03.webp','art/print-04.webp','art/print-05.webp','art/print-06.webp'];
@@ -13,6 +14,7 @@ export function flatGallery(host){
  const still=group('art/still-0.webp'),tray=group('art/case-open.webp',714/368),disc=group('art/disc.webp'),orb=group('art/prism.webp');
  for(let i=0;i<6;i++)cards.push(group(prints[i],i===0?714/634:582/714));
  const frame=cards[5],live=document.createElement('video');live.playsInline=true;live.muted=true;live.className='baked-photo';live.hidden=true;frame.append(live);
+ still.classList.add('baked-track');orb.classList.add('baked-orb');
  frame.classList.add('memory-print');
  const overlay=new Image();overlay.className='baked-photo';overlay.hidden=true;frame.append(overlay);
  let rewind=0,opening=0,entry=0;
@@ -26,7 +28,7 @@ export function flatGallery(host){
  }
  function arrange(){
   const a=rect(),w=innerWidth,h=innerHeight;
-  const yaw=xTilt*(.37*180/Math.PI),pitch=-yTilt*(.23*180/Math.PI);
+  const yaw=xTilt*(tiltAngle.yaw*180/Math.PI),pitch=-yTilt*(tiltAngle.pitch*180/Math.PI);
   if(page>=3&&page<=7)put(still,a.x,a.y,Math.min(a.w,a.h),0,yaw,pitch);
   if(page===0||page===1){
    const goal=page,elapsed=(performance.now()-time)/openingMs;

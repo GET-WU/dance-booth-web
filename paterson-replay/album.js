@@ -1,6 +1,6 @@
-import {mountTilt} from './tilt.js?v=7.5';
+import {mountTilt} from './tilt.js?v=7.6';
 import {openingMs} from './opening.js';
-import {mountFlowField} from './flow-field.js?v=7.5';
+import {mountFlowField} from './flow-field.js?v=7.6';
 import {holdCopy,revealCopy,moveSurface,dedicationPoint} from './scene-copy.js';
 import {story} from './story-data.js';
 
@@ -53,7 +53,7 @@ let page=-1,epoch=0,busy=false,showing=true,clock=0,prevTime=0,controller=null;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let openingNext=false,dateStart=null,dateFade=null;
 let finaleUrl='',takeHistory=[],shareFile=null,shareVersion=0,memoryModule,storageNotice='',captureTask=null;
-const memories=()=>memoryModule ||= import('./memories.js?v=7.5');
+const memories=()=>memoryModule ||= import('./memories.js?v=7.6');
 document.body.classList.toggle('guest',!!guest);
 if(!guest)memories().then(m=>m.listTakes()).then(rows=>{takeHistory=rows;if(!latest)latest=rows[0]||null;if(location.hash.startsWith('#/gallery'))restoreLibrary()}).catch(()=>{});
 const accents=['999+','磁帶基','啊姨死爹嚕喲～','22 隻雞翼唔使囉。','金色記憶球','交畀你。'];
@@ -94,7 +94,7 @@ function prepareShare(){
  if(guest||!latest)return;
  if(shareFile&&shareFile.memoryId===latest.id)return;
  const revision=++shareVersion;shareFile=null;$('share').disabled=true;
- import('./share-replay.js?v=7.5').then(m=>m.shareReplay({photo:latest.photo,photos,songs})).then(file=>{
+ import('./share-replay.js?v=7.6').then(m=>m.shareReplay({photo:latest.photo,photos,songs})).then(file=>{
    if(revision===shareVersion){shareFile=file;shareFile.memoryId=latest.id;$('share').disabled=false}
  }).catch(()=>{if(revision===shareVersion){$('share').disabled=false;$('resultStatus').textContent='未能準備重溫檔，撳分享可再試。'}});
 }
@@ -136,11 +136,11 @@ function setPage(n,from=-1){
  if(n===11){$('retry').hidden=true;$('shutter').hidden=true;$('cameraStatus').textContent=''}
  const item=pages[n];
  if(item){heading(item,n);$('meta').textContent=item.meta;$('lines').replaceChildren(...item.lines.map(para));$('media').replaceChildren();
-   if(item.song){$('media').textContent='♫　'+item.song;if(songs[n-2]){
+   if(item.song&&songs[n-2]){
      audio.src=songs[n-2];audio.play().catch(()=>{
-       if(page!==n)return;const play=document.createElement('button');play.textContent='撳呢度開聲';play.onclick=()=>audio.play().then(()=>play.remove()).catch(()=>{});$('media').append('　',play);
+       if(page!==n)return;const play=document.createElement('button');play.textContent='撳呢度開聲';play.onclick=()=>audio.play().then(()=>play.remove()).catch(()=>{});$('media').append(play);
      });
-   }}
+   }
  }
  if(n===13){
    $('restart').textContent=guest?'重播':'重溫';
@@ -294,20 +294,20 @@ function restoreLibrary(){
 $('showGallery').onclick=()=>{libraryScroll=0;pushLibrary(null)};
 $('closeGallery').onclick=libraryBack;$('closeViewer').onclick=libraryBack;
 window.addEventListener('popstate',restoreLibrary);
-let touch=null,lastSwipe=0;
+let touch=null,lastSwipe=-Infinity;
 $('player').addEventListener('touchstart',e=>{if(e.touches.length!==1||e.target.closest('button,video,label,dialog')){touch=null;return}touch={x:e.touches[0].clientX,y:e.touches[0].clientY,scroll:window.scrollY}}, {passive:true});
 $('player').addEventListener('touchend',e=>{if(!touch)return;const dx=e.changedTouches[0].clientX-touch.x,dy=e.changedTouches[0].clientY-touch.y;
  if(dx>58&&Math.abs(dx)>Math.abs(dy)*1.25){lastSwipe=performance.now();previous()}else if(Math.abs(dy)>40&&Math.abs(dy)>Math.abs(dx)&&Math.abs(window.scrollY-touch.scroll)<8){lastSwipe=performance.now();if(dy<0)advance();else previous()}touch=null},{passive:true});
 $('player').addEventListener('click',e=>{if(performance.now()-lastSwipe<450||e.target.closest('button,input,label,video,dialog,header,footer,#viewfinder,#ending'))return;advance()});
 let wheelSum=0,wheelEnd=0,wheelUsed=false;
 window.addEventListener('wheel',event=>{
- if(drawer.open||$('tiltIntro').open||page>=11||Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
+ if(drawer.open||page>=11||Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
  if(document.documentElement.scrollHeight>innerHeight+3)return;
  const now=performance.now();if(now-wheelEnd>220){wheelSum=0;wheelUsed=false}wheelEnd=now;
  wheelSum+=event.deltaY*(event.deltaMode===1?16:1);
  if(!wheelUsed&&Math.abs(wheelSum)>55){wheelUsed=true;if(wheelSum>0)advance();else previous()}
 },{passive:true});
-document.addEventListener('keydown',e=>{if(drawer.open||$('tiltIntro').open||e.repeat)return;if(page>=14 && (e.key==='Escape'||e.key==='ArrowLeft')){e.preventDefault();libraryBack();return}if(e.target.closest('button,input,video'))return;if(['ArrowRight','ArrowDown',' '].includes(e.key)){e.preventDefault();advance()}if(e.key==='ArrowLeft'||e.key==='ArrowUp'){e.preventDefault();previous()}});
+document.addEventListener('keydown',e=>{if(drawer.open||e.repeat)return;if(page>=14 && (e.key==='Escape'||e.key==='ArrowLeft')){e.preventDefault();libraryBack();return}if(e.target.closest('button,input,video'))return;if(['ArrowRight','ArrowDown',' '].includes(e.key)){e.preventDefault();advance()}if(e.key==='ArrowLeft'||e.key==='ArrowUp'){e.preventDefault();previous()}});
 $('menu').onclick=()=>{if(busy)return;audio.pause();if(page===11&&!guest&&mode!=='replay')cameraRetry();drawer.showModal()};$('close').onclick=()=>drawer.close();drawer.addEventListener('close',()=>{prevTime=performance.now();if(audio.getAttribute('src'))audio.play().catch(()=>{})});
 [[0,'封面'],[1,'打開唱片盒'],...story.tracks.map(t=>[t.track+2,'0'+t.track+'　'+t.title]),[8,pages[8].title],[9,pages[9].title],[10,'06　炫彩記憶球']].forEach(([n,title])=>{const b=document.createElement('button');b.textContent=title;b.onclick=()=>{drawer.close();if(n!==page)navigate(n)};$('entries').append(b)});
 $('files').onchange=e=>{
@@ -359,6 +359,6 @@ function tick(now){
 const query=new URLSearchParams(location.search);
 const start=guest?0:query.get('scene')==='memory'?9:query.get('scene')==='06'?10:0;
 setPage(start);mountFlowField();requestAnimationFrame(tick);
-try{const {gallery}=await import('./display.js?v=7.5');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
-catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=7.5');
+try{const {gallery}=await import('./display.js?v=7.6');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
+catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=7.6');
  controller=flatGallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));$('fallback').hidden=true}

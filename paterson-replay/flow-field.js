@@ -41,7 +41,7 @@ void main(){
  col=mix(col,inkB,smoothstep(.36,.72,v));col=mix(col,inkC,smoothstep(.67,.96,v));
  col=mix(col,src,nativeInk);
  vec3 nearLight=texture2D(sheet,clamp(q+vec2(.012,-.013),0.,1.)).rgb;
- col+=.10*nearLight*smoothstep(.53,.9,v)*(1.-col);
+ col+=.28*nearLight*smoothstep(.53,.9,v)*(1.-col);
  float phi=atan(p.y,p.x),ring=length(p*vec2(.96,1.12))+.04*cos(3.*phi+t);
  float pulse=exp(-580.*pow(ring-.48-.035*sin(t*2.),2.))*(.35+.65*pow(.5+.5*cos(2.*phi-time*3.1),3.));
  col+=cinema*pulse*(.55+.45*cos(phi+time*.8+vec3(0.,2.,4.)));

@@ -136,6 +136,7 @@ article {
   max-width: 440px;
 }
 article video {
+  height: auto;
   aspect-ratio: 3/4;
   background: #231c27;
   border-radius: 16px;

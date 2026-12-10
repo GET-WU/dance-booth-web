@@ -1,4 +1,4 @@
-import {mountTilt} from './tilt.js?v=7.6';
+import {mountTilt} from './tilt.js?v=7.8';
 import {openingMs} from './opening.js';
 import {mountFlowField} from './flow-field.js?v=7.6';
 import {holdCopy,revealCopy,moveSurface,dedicationPoint} from './scene-copy.js';
@@ -360,6 +360,6 @@ function tick(now){
 const query=new URLSearchParams(location.search);
 const start=guest?0:query.get('scene')==='memory'?9:query.get('scene')==='06'?10:0;
 setPage(start);mountFlowField();requestAnimationFrame(tick);
-try{const {gallery}=await import('./display.js?v=7.6');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
-catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=7.6');
+try{const {gallery}=await import('./display.js?v=7.8');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
+catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=7.8');
  controller=flatGallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));$('fallback').hidden=true}

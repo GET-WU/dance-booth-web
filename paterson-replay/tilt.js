@@ -6,7 +6,11 @@ export function mountTilt(button,status,aim){
  const mobile=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches;
  if(!mobile)return;
  const permissionAPI=[O,M].find(api=>typeof api?.requestPermission==='function');
- let base=null,gravity=null,orientationTime=-Infinity,pending=false,explicit=false;
+ const radians=Math.PI/180;
+ // Core Motion reports gravity pointing down. The W3C motion convention points up.
+ const appleMobile=/iP(ad|hone|od)/.test(navigator.platform)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const motionSign=appleMobile?-1:1;
+ let orientationTime=-Infinity,pending=false,explicit=false;
  let triedFromGesture=false;
  let samples=0,reportTimer=0,clearTimer=0;
  const limit=x=>Math.max(-1,Math.min(1,x));
@@ -14,22 +18,32 @@ export function mountTilt(button,status,aim){
   clearTimeout(clearTimer);status.textContent=text;status.hidden=false;
   clearTimer=setTimeout(()=>{status.hidden=true},3800);
  }
- function update(x,y){
-  if(!Number.isFinite(x)||!Number.isFinite(y))return;
-  const angle=(screen.orientation?.angle??window.orientation??0)*Math.PI/180;
-  aim(limit(x*Math.cos(angle)+y*Math.sin(angle)),limit(y*Math.cos(angle)-x*Math.sin(angle)),explicit);
+ // Resolve world-up along the displayed screen's right, top and outward axes.
+ // At 45 degrees the top and outward components are equal, at every compass heading.
+ function updateFromUp(x,y,z){
+  const angle=(screen.orientation?.angle??window.orientation??0)*radians;
+  const right=x*Math.cos(angle)-y*Math.sin(angle);
+  const top=x*Math.sin(angle)+y*Math.cos(angle);
+  const pitch=Math.atan2(top,z)-Math.PI/4;
+  aim(limit(-right*3.3*Math.SQRT2),limit(pitch*3.3),explicit);
   if(samples++===0){clearTimeout(reportTimer);button.hidden=true;status.hidden=true}
  }
  function orientation(e){
   if(!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
-  const pose=new DOMMatrix().rotateAxisAngle(0,0,1,e.alpha||0).rotateAxisAngle(1,0,0,e.beta).rotateAxisAngle(0,1,0,e.gamma);
-  base??=pose.inverse();const rel=base.multiply(pose);orientationTime=performance.now();
-  update((rel.m31+.55*rel.m12)*3.3,-rel.m32*3.3);
+  const beta=e.beta*radians,gamma=e.gamma*radians;
+  orientationTime=performance.now();
+  updateFromUp(-Math.cos(beta)*Math.sin(gamma),Math.sin(beta),Math.cos(beta)*Math.cos(gamma));
  }
  function motion(e){
   if(performance.now()-orientationTime<800)return;
-  const a=e.accelerationIncludingGravity;if(!a||![a.x,a.y,a.z].every(Number.isFinite))return;
-  gravity??=[a.x,a.y,a.z];update((a.x-gravity[0])*.30,((a.z-gravity[2])*.8+(a.y-gravity[1])*.55)*.30);
+  const a=e.accelerationIncludingGravity;
+  if(!a||![a.x,a.y,a.z].every(Number.isFinite))return;
+  const linear=e.acceleration;
+  const x=a.x-(linear?.x??0),y=a.y-(linear?.y??0),z=a.z-(linear?.z??0);
+  const length=Math.hypot(x,y,z);
+  if(!Number.isFinite(length)||length<1)return;
+  const scale=motionSign/length;
+  updateFromUp(x*scale,y*scale,z*scale);
  }
  function listen(){
   // Re-register after approval for engines that suppress pre-permission listeners.
@@ -55,8 +69,6 @@ export function mountTilt(button,status,aim){
    listen();watch();
   }finally{pending=false}
  }
- const reset=()=>{base=null;gravity=null};screen.orientation?.addEventListener('change',reset);window.addEventListener('orientationchange',reset);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)reset()});
  button.onclick=request;
  if(permissionAPI){
   listen();

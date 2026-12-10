@@ -1,4 +1,4 @@
-import {tiltAngle} from './tilt.js?v=7.6';
+import {tiltAngle} from './tilt.js?v=7.8';
 import {openingMs,openingPose,insertionPose} from './opening.js';
 import * as T from './vendor/three.module.js';
 import {makeDisplay} from './objects.js?v=7.6';

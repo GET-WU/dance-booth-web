@@ -1,6 +1,6 @@
-import {mountTilt} from './tilt.js?v=7.4';
+import {mountTilt} from './tilt.js?v=7.5';
 import {openingMs} from './opening.js';
-import {mountFlowField} from './flow-field.js?v=7.4';
+import {mountFlowField} from './flow-field.js?v=7.5';
 import {holdCopy,revealCopy,moveSurface,dedicationPoint} from './scene-copy.js';
 import {story} from './story-data.js';
 
@@ -53,7 +53,7 @@ let page=-1,epoch=0,busy=false,showing=true,clock=0,prevTime=0,controller=null;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let openingNext=false,dateStart=null,dateFade=null;
 let finaleUrl='',takeHistory=[],shareFile=null,shareVersion=0,memoryModule,storageNotice='',captureTask=null;
-const memories=()=>memoryModule ||= import('./memories.js?v=7.4');
+const memories=()=>memoryModule ||= import('./memories.js?v=7.5');
 document.body.classList.toggle('guest',!!guest);
 if(!guest)memories().then(m=>m.listTakes()).then(rows=>{takeHistory=rows;if(!latest)latest=rows[0]||null;if(location.hash.startsWith('#/gallery'))restoreLibrary()}).catch(()=>{});
 const accents=['999+','磁帶基','啊姨死爹嚕喲～','22 隻雞翼唔使囉。','金色記憶球','交畀你。'];
@@ -94,7 +94,7 @@ function prepareShare(){
  if(guest||!latest)return;
  if(shareFile&&shareFile.memoryId===latest.id)return;
  const revision=++shareVersion;shareFile=null;$('share').disabled=true;
- import('./share-replay.js?v=7.4').then(m=>m.shareReplay({photo:latest.photo,photos,songs})).then(file=>{
+ import('./share-replay.js?v=7.5').then(m=>m.shareReplay({photo:latest.photo,photos,songs})).then(file=>{
    if(revision===shareVersion){shareFile=file;shareFile.memoryId=latest.id;$('share').disabled=false}
  }).catch(()=>{if(revision===shareVersion){$('share').disabled=false;$('resultStatus').textContent='未能準備重溫檔，撳分享可再試。'}});
 }
@@ -359,6 +359,6 @@ function tick(now){
 const query=new URLSearchParams(location.search);
 const start=guest?0:query.get('scene')==='memory'?9:query.get('scene')==='06'?10:0;
 setPage(start);mountFlowField();requestAnimationFrame(tick);
-try{const {gallery}=await import('./display.js?v=7.4');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
-catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=7.4');
+try{const {gallery}=await import('./display.js?v=7.5');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
+catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=7.5');
  controller=flatGallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));$('fallback').hidden=true}

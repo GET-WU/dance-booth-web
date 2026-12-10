@@ -326,77 +326,70 @@ function wing(){
  return g;
 }
 const fxClock={value:0};
-function radiant(g,pearl,size,at,kind,phase){
- const mat=new T.ShaderMaterial({
-   transparent:true,depthTest:true,depthWrite:false,side:T.DoubleSide,
-   uniforms:{time:fxClock,seed:{value:phase},star:{value:kind==='star'?1:0},pearl:{value:pearl?1:0}},
-   vertexShader:`
-    varying vec2 point;
-    void main(){
-      point=uv*2.-1.;
-      vec4 center=modelViewMatrix*vec4(0.,0.,0.,1.);
-      center.xy+=position.xy*vec2(length(modelViewMatrix[0].xyz),length(modelViewMatrix[1].xyz));
-      gl_Position=projectionMatrix*center;
-    }`,
-   fragmentShader:`
-    varying vec2 point;uniform float time;uniform float seed;uniform float star;uniform float pearl;
-    void main(){
-      float r=length(point),angle=atan(point.y,point.x);
-      vec3 spectral=.62+.38*cos(angle+time*.28+vec3(0.,2.2,4.45));
-      vec3 glow=mix(vec3(1.,.59,.11),spectral,pearl);
-      float alpha;
-      if(star>.5){
-        vec2 p=abs(point);
-        float pulse=.66+.34*sin(time*2.45+seed);
-        float crossRay=exp(-p.x*(48.+65.*p.y))*pow(max(0.,1.-p.y),1.3)
-                     +exp(-p.y*(48.+65.*p.x))*pow(max(0.,1.-p.x),1.3);
-        alpha=clamp(crossRay*pulse+exp(-r*r*65.)*.85,0.,1.);
-        glow=mix(glow,vec3(1.,.995,.92),clamp(1.10-r,0.,1.));
-      }else{
-        float spread=exp(-16.*max(r-.44,0.)*max(r-.44,0.));
-        float rays=.67+.33*pow(.5+.5*cos(18.*angle+seed+time*.26),5.);
-        alpha=spread*(.76+.24*rays)*.56*(1.-smoothstep(.68,1.,r));
-      }
-      if(alpha<.007)discard;
-      gl_FragColor=vec4(glow,alpha);
-      #include <colorspace_fragment>
-    }`
+function memoryBall(multicolour=false){
+ const orb=new T.Group();
+ const colours={value:multicolour?1:0};
+ // A soft aureole behind the solid silhouette. It can spill over the paper edge.
+ const halo=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,uniforms:{colours},
+  vertexShader:`varying vec2 disk;void main(){
+   disk=uv*2.-1.;vec4 center=modelViewMatrix*vec4(0.,0.,0.,1.);
+   center.xy+=position.xy*vec2(length(modelViewMatrix[0].xyz),length(modelViewMatrix[1].xyz));
+   gl_Position=projectionMatrix*center;
+  }`,
+  fragmentShader:`varying vec2 disk;uniform float colours;void main(){
+   float r=length(disk);
+   float a=.37*exp(-8.*max(r-.50,0.))*(1.-smoothstep(.76,.99,r));
+   vec3 hue=mix(vec3(1.,.51,.07),mix(vec3(1.,.34,.43),vec3(.36,.90,.92),smoothstep(-.25,.58,disk.x)),colours);
+   gl_FragColor=vec4(hue,a);
+   #include <colorspace_fragment>
+  }`
  });
- const o=mesh(g,new T.PlaneGeometry(size,size),mat,...at);
- o.name='memory-ball-'+kind;o.userData.excludeFromBounds=true;return o;
-}
-function memoryBall(pearlescent=false){
- const g=new T.Group();
- radiant(g,pearlescent,3.74,[0,0,-.11],'halo',1.7);
- // Integrate light along the chord through the sphere. The dense hot centre and
- // cooler corona emit their own colour independently of the studio lights.
- const plasma=new T.ShaderMaterial({
-  transparent:true,depthWrite:false,uniforms:{clock:fxClock,pearl:{value:pearlescent?1:0}},
-  vertexShader:`varying vec3 vn;varying vec3 eye;void main(){
-   vec4 v=modelViewMatrix*vec4(position,1.);eye=-v.xyz;vn=normalMatrix*normal;gl_Position=projectionMatrix*v;}`,
-  fragmentShader:`varying vec3 vn;varying vec3 eye;uniform float clock,pearl;
+ const cloud=mesh(orb,new T.PlaneGeometry(3.68,3.68),halo,0,0,-.14);cloud.userData.excludeFromBounds=true;
+ const heart=new T.ShaderMaterial({
+  uniforms:{time:fxClock,colours,memory:{value:null},hasMemory:{value:0},crop:{value:new T.Vector2(1,1)}},
+  vertexShader:`varying vec3 sphere;varying vec3 sight;varying vec3 viewNormal;
+   void main(){sphere=normalize(position);vec4 mv=modelViewMatrix*vec4(position,1.);
+    sight=-mv.xyz;viewNormal=normalMatrix*normal;gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`varying vec3 sphere,sight,viewNormal;uniform float time,colours,hasMemory;uniform sampler2D memory;uniform vec2 crop;
    void main(){
-    vec3 n=normalize(vn),v=normalize(eye);
-    float chord=max(dot(n,v),0.);vec3 mid=n-v*chord;
-    float density=0.;vec3 energy=vec3(0.);
-    for(int i=0;i<10;i++){
-     vec3 p=mid+v*chord*((float(i)+.5)*.2-1.);
-     float r=length(p),t=clock*.38;
-     float wave=sin(5.*p.x+3.*p.z+t+1.4*sin(4.*p.y-t));
-     float mass=exp(-3.7*r*r)*(.96+.14*wave);
-     vec3 hue=mix(vec3(1.,.34,.025),.50+.50*cos(3.*p.x-2.7*p.y+1.3*p.z+t+vec3(.4,2.55,4.5)),pearl);
-     float core=exp(-5.8*r*r);vec3 hot=mix(hue,vec3(1.,.976,.90),core);
-     energy+=mass*hot;density+=mass;
+    vec3 n=normalize(sphere),nv=normalize(viewNormal);
+    float face=clamp(dot(nv,normalize(sight)),0.,1.);
+    float t=time*.12;
+    // Broad, slow currents inside the light, anchored to the turning sphere.
+    float drift=sin(3.1*n.y+1.8*n.x+1.25*sin(2.4*n.z-t)+t);
+    float curl=sin(3.6*n.x-2.1*n.y+.9*sin(3.5*n.z+t)-t*.7);
+    float mist=.53+.25*drift+.22*curl;
+    vec3 gold=mix(vec3(.79,.247,.020),vec3(1.,.81,.23),mist);
+    float ribbon=smoothstep(-.40,.38,n.x+.45*n.y+.29*drift);
+    vec3 opal=mix(vec3(.85,.31,.60),vec3(.27,.78,.83),ribbon);
+    opal=mix(opal,vec3(.58,.42,.92),.40*(1.-abs(ribbon*2.-1.)));
+    vec3 body=mix(gold,mix(gold,opal,.9),colours);
+    float inner=exp(-3.2*dot(nv.xy-vec2(-.20,.08),nv.xy-vec2(-.20,.08)))*face;
+    vec3 light=mix(body,vec3(1.,.93,.64),inner*(.47+.22*mist));
+    // Fine, low-contrast flecks sit below the surface and only emerge in pools of light.
+    vec3 cell=n*24.;vec3 id=floor(cell);
+    vec3 seed=fract(sin(vec3(dot(id,vec3(12.1,71.7,31.4)),dot(id,vec3(54.3,17.1,62.7)),dot(id,vec3(83.2,49.7,15.1))))*4375.1);
+    float fleck=(1.-smoothstep(.08,.26,length(fract(cell)-(.23+.54*seed))))*smoothstep(.63,.90,seed.x);
+    light=mix(light,vec3(1.,.97,.77),fleck*.44);
+    if(hasMemory>.5){
+     vec2 at=.5+(.44*nv.xy+.04*n.xy)*crop;
+     float luma=dot(texture2D(memory,at).rgb,vec3(.2126,.7152,.0722));
+     float fade=1.-smoothstep(.38,.94,length(nv.xy));
+     light*=1.-.46*fade*(1.-sqrt(max(.0,luma)));
     }
-    float intensity=density*chord*.20;
-    float alpha=1.-exp(-5.8*intensity);
-    vec3 emission=(energy/max(density,.001))*(.8+intensity*1.32);
-    gl_FragColor=vec4(emission,alpha);
+    float rim=1.-smoothstep(.03,.46,face);
+    light=mix(light,mix(vec3(1.,.85,.36),vec3(.99,.83,.87),colours),.72*rim);
+    gl_FragColor=vec4(light,1.);
     #include <colorspace_fragment>
    }`
  });
- mesh(g,new T.SphereGeometry(.99,56,36),plasma);
- return g;
+ mesh(orb,new T.SphereGeometry(.99,64,40),heart);
+ orb.userData.setMemory=map=>{
+  heart.uniforms.memory.value=map;heart.uniforms.hasMemory.value=map?1:0;
+  if(map)heart.uniforms.crop.value.copy(map.repeat);
+ };
+ return orb;
 }
 function studioLights(scene,environment){
  scene.environment=environment;
@@ -451,10 +444,22 @@ export function makeDisplay(renderer){
  };
  // An embossed staggered dot matrix in local sheet coordinates stays on the stock
  // as the print turns. Derivatives fade it smoothly below pixel resolution.
+ const spill={value:new T.Vector4()},spillColour={value:new T.Color()};
+ const emitterPosition=new T.Vector3(),emitterScale=new T.Vector3();
+ function lightPaper(emitter,multicolour){
+  if(!emitter){spill.value.w=0;return}
+  emitter.getWorldPosition(emitterPosition);emitter.getWorldScale(emitterScale);
+  spill.value.set(emitterPosition.x,emitterPosition.y,emitterPosition.z,emitterScale.x);
+  spillColour.value.set(multicolour?'#ffc9cf':'#ffca66');
+ }
  for(const mat of [stock,pearl]){
   const original=mat.onBeforeCompile;
   mat.onBeforeCompile=function(shader,renderer){
    original.call(this,shader,renderer);
+   shader.uniforms.spill=spill;shader.uniforms.spillColour=spillColour;
+   shader.vertexShader='varying vec3 paperWorld;\n'+shader.vertexShader;
+   shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n paperWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
+   shader.fragmentShader='varying vec3 paperWorld;uniform vec4 spill;uniform vec3 spillColour;\n'+shader.fragmentShader;
    shader.uniforms.markerInk={value:markerAtlas};
    shader.vertexShader='attribute float sheetNumber; varying float inkRow;\n'+shader.vertexShader;
    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n inkRow=sheetNumber;');
@@ -470,6 +475,11 @@ export function makeDisplay(renderer){
     float pit=1.-smoothstep(.11,.30+aa*.20,length(p));
     float lip=1.-smoothstep(.07,.23+aa*.20,length(p-vec2(.09,-.11)));
     outgoingLight*=1.+(.09*lip-.16*pit)*(1.-smoothstep(.48,1.05,aa));
+    if(spill.w>0.){
+     vec3 offset=(paperWorld-spill.xyz)/spill.w;
+     float wrap=.63*exp(-.32*dot(offset,offset));
+     outgoingLight=mix(outgoingLight,spillColour,wrap);
+    }
     vec2 label=(vSheet-vec2(-.795,-.97))/vec2(1.59,.30);
     if(all(greaterThanEqual(label,vec2(0.)))&&all(lessThanEqual(label,vec2(1.)))){
      vec4 ink=texture2D(markerInk,vec2(label.x,(6.-inkRow+label.y)/5.));outgoingLight=mix(outgoingLight,ink.rgb,ink.a);
@@ -516,5 +526,5 @@ export function makeDisplay(renderer){
  }
  const pages=Array.from({length:5},(_,i)=>composition(i+1)),stack=new T.Group();
  const stacked=Array.from({length:6},(_,i)=>{const m=print(i+1);stack.add(m);return m});
- const blank=print(6);return {jewel,pages,stack,stacked,blank,createMemoryBall:memoryBall,setTime:seconds=>{fxClock.value=seconds},lights:scene=>studioLights(scene,environment.texture)};
+ const blank=print(6);return {jewel,pages,stack,stacked,blank,lightPaper,createMemoryBall:memoryBall,setTime:seconds=>{fxClock.value=seconds},lights:scene=>studioLights(scene,environment.texture)};
 }

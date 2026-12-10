@@ -1,6 +1,6 @@
 import {openingMs,openingPose,insertionPose} from './opening.js';
 import * as T from './vendor/three.module.js';
-import {makeDisplay} from './objects.js?v=7.4';
+import {makeDisplay} from './objects.js?v=7.5';
 
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
@@ -159,6 +159,7 @@ export function gallery(host){
    }
   }
   feedBlend.value=feed&&!reduced?ease((now-feedStart)/360):1;
+  art.lightPaper(orb.visible?orb:pages[4].visible?pages[4].children[1]:null,orb.visible);
   renderer.render(scene,camera);
  }
  const livePlane=card.children.find(o=>o.userData.print===6);
@@ -169,6 +170,7 @@ export function gallery(host){
  };
  let feed=null,feedStart=0,frameToken=0,photoKey='';
  function setFeed(map){
+  orb.userData.setMemory(map&&!map.isVideoTexture?map:null);
   const old=feed;feed=map;livePlane.material.map=map||barePrint;
   livePlane.material.needsUpdate=true;feedBlend.value=map?0:1;feedStart=performance.now();old?.dispose();
  }
@@ -186,7 +188,7 @@ export function gallery(host){
  }
  const imported=new Map();
  function crop(m,w,h){const r=w/h||1;if(r>1){m.repeat.x=1/r;m.offset.x=(1-m.repeat.x)/2}else{m.repeat.y=r;m.offset.y=(1-r)/2}}
- function photo(n,url){if(n<1||n>5)return;loader.load(url,m=>{m.colorSpace=T.SRGBColorSpace;crop(m,m.image.width,m.image.height);const old=imported.get(n);imported.set(n,m);for(const obj of [pages[n-1],stacked[n-1]])obj.traverse(o=>{if(o.userData.print===n){o.material.map=m;o.material.needsUpdate=true}});old?.dispose()})}
+ function photo(n,url){if(n<1||n>5)return;loader.load(url,m=>{m.colorSpace=T.SRGBColorSpace;crop(m,m.image.width,m.image.height);const old=imported.get(n);imported.set(n,m);if(n===5)pages[4].children[1].userData.setMemory(m);for(const obj of [pages[n-1],stacked[n-1]])obj.traverse(o=>{if(o.userData.print===n){o.material.map=m;o.material.needsUpdate=true}});old?.dispose()})}
  function aim(a,b,direct=false){directTilt=direct;aimX=Math.max(-1,Math.min(1,a));aimY=Math.max(-1,Math.min(1,b))}
  function fadeResult(){
   if(reduced)return;

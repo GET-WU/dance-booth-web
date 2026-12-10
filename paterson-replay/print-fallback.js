@@ -31,6 +31,25 @@ function projectPhoto(picture,quadrilateral){
  }
  ctx.putImageData(target,0,0);return image;
 }
+// The same softly feathered memory appears in the baked renderer inside the emitting body.
+function memoryInset(picture){
+ const c=document.createElement('canvas');c.width=c.height=192;
+ const g=c.getContext('2d'),size=Math.min(picture.naturalWidth,picture.naturalHeight);
+ g.filter='grayscale(1)';g.drawImage(picture,(picture.naturalWidth-size)/2,(picture.naturalHeight-size)/2,size,size,0,0,192,192);g.filter='none';
+ const edge=g.createRadialGradient(96,96,36,96,96,90);edge.addColorStop(0,'#000');edge.addColorStop(1,'transparent');
+ g.globalCompositeOperation='destination-in';g.fillStyle=edge;g.fillRect(0,0,192,192);
+ return c;
+}
+function insetAt(g,picture,x,y,r){
+ g.save();g.globalCompositeOperation='multiply';g.globalAlpha=.30;
+ g.drawImage(memoryInset(picture),x-r,y-r,2*r,2*r);g.restore();
+}
+export async function resultOrb(url){
+ const [base,pic]=await Promise.all([image('art/prism.webp'),image(url)]);
+ const canvas=document.createElement('canvas');canvas.width=base.naturalWidth;canvas.height=base.naturalHeight;
+ const g=canvas.getContext('2d');g.drawImage(base,0,0);insetAt(g,pic,canvas.width*.5,canvas.height*.5,canvas.width*.2994);
+ return canvas.toDataURL('image/webp',.96);
+}
 export async function compositePrints(page,photos){
  layouts??=fetch('./art/photo-layout.json').then(r=>r.json());
  const cards=(await layouts)[page]||[];
@@ -47,6 +66,7 @@ export async function compositePrints(page,photos){
   const front=await image(page===5?'art/carousel-front.webp':'art/gold-front.webp');
   const face=new Path2D();polygon(face,cards[0].face);
   g.save();g.clip(face);g.drawImage(front,0,0,1,1);g.restore();
+  if(page===7)insetAt(g,await image(photos[5]),.71875,.23056,.18264);
  }
  return canvas.toDataURL('image/webp',.94);
 }

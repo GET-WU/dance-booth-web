@@ -25,31 +25,32 @@ export function flatGallery(host){
  }
  function arrange(){
   const a=rect(),w=innerWidth,h=innerHeight;
-  if(page>=3&&page<=7)put(still,a.x,a.y,Math.min(a.w,a.h),0,xTilt*13,-yTilt*11);
+  const yaw=xTilt*(.37*180/Math.PI),pitch=-yTilt*(.23*180/Math.PI);
+  if(page>=3&&page<=7)put(still,a.x,a.y,Math.min(a.w,a.h),0,yaw,pitch);
   if(page===0||page===1){
    const goal=page,elapsed=(performance.now()-time)/openingMs;
    opening=reduced?(page===1&&performance.now()-time<2450?.5:goal):entry+Math.sign(goal-entry)*Math.min(Math.abs(goal-entry),elapsed);
    const {spread,release:lift,float,focus}=openingPose(opening);
    const trayWidth=mix(Math.min(a.w*.85,a.h*1.10),Math.min(a.w*1.89,a.h*1.85),focus);
    const trayY=a.y+a.h*.15*(1-focus),trayX=a.x+trayWidth*.255*focus;
-   put(tray,trayX,trayY,trayWidth);
+   put(tray,trayX,trayY,trayWidth,0,yaw,pitch);
    tray.style.opacity=String(spread);tray.hidden=opening<=0;
    if(opening<.23){
-    put(still,a.x-a.w*.12*spread,a.y+spread*a.h*.12,Math.min(a.w,a.h)*(1-spread*.24),0,-48*spread+xTilt*6);
+    put(still,a.x-a.w*.12*spread,a.y+spread*a.h*.12,Math.min(a.w,a.h)*(1-spread*.24),0,-48*spread+yaw,pitch);
     still.style.opacity=String(1-spread);
    }else still.hidden=true;
    const seatedX=trayX+trayWidth*.23,seatedSize=trayWidth*.415;
-   put(disc,mix(seatedX,a.x,float),mix(trayY-lift*a.h*.10,a.y-a.h*.105,float),mix(seatedSize,Math.min(a.w*.70,a.h*.65),float),-2*float,xTilt*8,28*float);
+   put(disc,mix(seatedX,a.x,float),mix(trayY-lift*a.h*.10,a.y-a.h*.105,float),mix(seatedSize,Math.min(a.w*.70,a.h*.65),float),-2*float,yaw,pitch+8*float);
    disc.style.opacity=String(smooth((opening-.16)/.065));disc.hidden=opening<=.16;
   }
   if(page===2){
    const sz=Math.min(a.w*.7,a.h*.65),{align,hand,motor}=insertionPose(rewind);
-   put(disc,mix(a.x,w/2,align),mix(mix(a.y-a.h*.105,h,hand),h+sz*.55,motor),sz,-2*(1-align),xTilt*8*(1-align),28*(1-align));
+   put(disc,mix(a.x,w/2,align),mix(mix(a.y-a.h*.105,h,hand),h+sz*.55,motor),sz,-2*(1-align),yaw*(1-align),(8+pitch)*(1-align));
   }
-  if(page===9){const s=Math.min(a.w/5.42,a.h/3);cards.forEach((el,i)=>{const d=i-2.5;put(el,a.x+d*.53*s,a.y+Math.abs(d)*s*.14,s*(i===0?2.02:1.65),d*8,xTilt*10,-yTilt*9)})}
-  if(page===10)put(frame,a.x,a.y,Math.min(a.w*.72,a.h*.72),6,xTilt*15,-yTilt*12);
+  if(page===9){const s=Math.min(a.w/5.42,a.h/3);cards.forEach((el,i)=>{const d=i-2.5;put(el,a.x+d*.53*s,a.y+Math.abs(d)*s*.14,s*(i===0?2.02:1.65),d*8,yaw,pitch)})}
+  if(page===10)put(frame,a.x,a.y,Math.min(a.w*.72,a.h*.72),6,yaw,pitch);
   if(page===11)put(frame,w/2,h/2,Math.min(w*.91,h*.67));
-  if(page===13){const s=Math.min(w*.57,h*.38);put(frame,w*.5-s*.11,h*.43,s,12);put(orb,w*.5+s*.36,h*.43+s*.40,s*.55)}
+  if(page===13){const s=Math.min(w*.57,h*.38);put(frame,w*.5-s*.11,h*.43,s,12,yaw,pitch);put(orb,w*.5+s*.36,h*.43+s*.40,s*.55)}
  }
  function showStill(){
   if(!(page<=1||page>=3&&page<=7))return;

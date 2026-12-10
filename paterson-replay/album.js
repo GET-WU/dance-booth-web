@@ -78,7 +78,7 @@ function stopCamera(){
  cam.pause();cam.srcObject=null;
 }
 function stopAudio(){audio.pause();audio.removeAttribute('src');audio.load()}
-function renderStill(n){const img=$('fallback');if(controller||n===8||n>11){img.hidden=true;return}
+function renderStill(n){const img=$('fallback');if(controller||n===0||n===8||n>11){img.hidden=true;return}
  const z=$('stageWrap').getBoundingClientRect(),size=Math.min(z.width,z.height);
  Object.assign(img.style,{width:size+'px',height:size+'px',left:(z.left+(z.width-size)/2)+'px',top:(z.top+(z.height-size)/2)+'px'});
  img.hidden=false;img.src='art/still-'+n+'.webp';img.alt=(pages[n]?.title||'取景框')+' · 三維模型';
@@ -105,6 +105,7 @@ function textAt(n){
  return null;
 }
 function setPage(n,from=-1){
+ if(from===13&&n===0)controller?.fadeResult?.();
  const anchor=from===8&&n===9?dedicationPoint($('title')):null;
  const echo=from>=0&&page!==n&&from<=13&&n<=13?holdCopy(textAt(from)):null;
  openingNext=false;

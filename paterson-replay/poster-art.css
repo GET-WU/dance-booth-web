@@ -1,34 +1,38 @@
 /* Full-bleed fields are composed independently for phone and landscape; scaling a
    single square texture would push the quiet type area outside the screen. */
 body {
-  --poster-mobile:url("art/posters/sleeve-p.webp");
-  --poster-wide:url("art/posters/sleeve-w.webp");
+  --fluid-mobile:url("art/posters/sleeve-p.webp");
+  --fluid-wide:url("art/posters/sleeve-w.webp");
+
+
   --poster-highlight:#d9ffc7;
 }
-body[data-page="1"] {--poster-mobile:url("art/posters/opening-p.webp");--poster-wide:url("art/posters/opening-w.webp");--poster-highlight:#fff3b6}
-body[data-page="2"] {--poster-mobile:url("art/posters/rewind-p.webp");--poster-wide:url("art/posters/rewind-w.webp");--poster-highlight:#e2d6ff}
-body[data-page="3"] {--poster-mobile:url("art/posters/ride-p.webp");--poster-wide:url("art/posters/ride-w.webp");--poster-highlight:#ffe0a7}
-body[data-page="4"] {--poster-mobile:url("art/posters/cassette-p.webp");--poster-wide:url("art/posters/cassette-w.webp");--poster-highlight:#adfff2}
-body[data-page="5"] {--poster-mobile:url("art/posters/carousel-p.webp");--poster-wide:url("art/posters/carousel-w.webp");--poster-highlight:#ffd2eb}
-body[data-page="6"] {--poster-mobile:url("art/posters/wings-p.webp");--poster-wide:url("art/posters/wings-w.webp");--poster-highlight:#ffdf98}
-body[data-page="7"] {--poster-mobile:url("art/posters/live-p.webp");--poster-wide:url("art/posters/live-w.webp");--poster-highlight:#f8d99b}
-body[data-page="8"] {--poster-mobile:url("art/posters/letter-p.webp");--poster-wide:url("art/posters/letter-w.webp");--poster-highlight:#f9d4e5}
-body[data-page="9"] {--poster-mobile:url("art/posters/memory-p.webp");--poster-wide:url("art/posters/memory-w.webp");--poster-highlight:#d2f3e1}
+body[data-page="1"] {--poster-highlight:#fff3b6}
+body[data-page="2"] {--poster-highlight:#e2d6ff}
+body[data-page="3"] {--poster-highlight:#ffe0a7}
+body[data-page="4"] {--poster-highlight:#adfff2}
+body[data-page="5"] {--poster-highlight:#ffd2eb}
+body[data-page="6"] {--poster-highlight:#ffdf98}
+body[data-page="7"] {--poster-highlight:#f8d99b}
+body[data-page="8"] {--poster-highlight:#f9d4e5}
+body[data-page="9"] {--poster-highlight:#d2f3e1}
 body:is([data-page="10"],[data-page="11"],[data-page="12"],[data-page="13"],[data-page="14"]) {
-  --poster-mobile:url("art/posters/pearl-p.webp");
-  --poster-wide:url("art/posters/pearl-w.webp");
+
+
   --poster-highlight:#d9e7ff;
 }
 body .inkfield {
   position:fixed;inset:0;pointer-events:none;overflow:hidden;
   background-color:#17151d;
-  background-image:var(--poster-mobile);
+  background-image:var(--fluid-mobile);
   background-size:100% 100%;
   background-position:center;
   background-repeat:no-repeat;
 }
 body .inkfield::before, body .inkfield::after {content:none;display:none}
-@media (min-aspect-ratio:1/1) {body .inkfield{background-image:var(--poster-wide)}}
-body[data-page="15"]{--poster-mobile:url("art/posters/pearl-p.webp");--poster-wide:url("art/posters/pearl-w.webp");--poster-highlight:#d9e7ff}
+@media (min-aspect-ratio:1/1) {body .inkfield{background-image:var(--fluid-wide)}}
+body[data-page="15"]{--poster-highlight:#d9e7ff}
 body .inkfield .poster-flow{position:absolute;display:block;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
-@media(prefers-reduced-motion:reduce){body .inkfield .poster-flow{display:none}}
+
+body .inkfield::after{content:"";display:block;position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 48%,#100c1a08 57%,#130e1b83 90%)}
+@media(min-width:760px) and (min-aspect-ratio:1/1){body:not(.hero) .inkfield::after{background:linear-gradient(95deg,#120c1c66,transparent 63%)}}

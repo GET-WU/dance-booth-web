@@ -89,7 +89,11 @@ export function gallery(host){
      closeup.pos.sub(center.multiplyScalar(closeup.s).applyQuaternion(closeup.q));
      place(jewel.object,closeup,read(jewel.object),focus);
     }
-    if(source<0&&!reduced){jewel.object.position.y-=(1-enter)*30;jewel.object.rotation.y+=(1-enter)*.23}
+    if(page===0&&source!==1&&!reduced){
+     const rise=ease((age-(source===13?170:0))/1050);
+     jewel.object.position.y-=(1-rise)*(h+closedSize*2.2);jewel.object.rotation.y+=(1-rise)*.17;
+    }
+    if(page===1&&source===0&&age<550&&origins.has(jewel.object))place(jewel.object,read(jewel.object),origins.get(jewel.object),ease(age/550));
     if(source===2&&age<650&&origins.has(jewel.object))place(jewel.object,read(jewel.object),origins.get(jewel.object),ease(age/650));
     jewel.object.updateMatrixWorld(true);
     const seated=read(jewel.object);
@@ -144,7 +148,7 @@ export function gallery(host){
   }
   // Both generations occupy one scene throughout a turn. The outgoing model
   // continues from its last drawn pose while the new one is already arriving.
-  if(age<950&&!reduced){
+  if(age<950&&!reduced&&!(page===0&&source===13)){
    const t=ease(age/950),direction=page>=source?1:-1;
    for(const [m,a] of origins){
     if((page===10&&source===9&&stacked.slice(0,5).includes(m))||m.visible||page<=2&&(m===jewel.object||m===disc)||source===2&&m===disc)continue;
@@ -180,9 +184,17 @@ export function gallery(host){
  function crop(m,w,h){const r=w/h||1;if(r>1){m.repeat.x=1/r;m.offset.x=(1-m.repeat.x)/2}else{m.repeat.y=r;m.offset.y=(1-r)/2}}
  function photo(n,url){if(n<1||n>5)return;loader.load(url,m=>{m.colorSpace=T.SRGBColorSpace;crop(m,m.image.width,m.image.height);const old=imported.get(n);imported.set(n,m);for(const obj of [pages[n-1],stacked[n-1]])obj.traverse(o=>{if(o.userData.print===n){o.material.map=m;o.material.needsUpdate=true}});old?.dispose()})}
  function aim(a,b){aimX=Math.max(-1,Math.min(1,a));aimY=Math.max(-1,Math.min(1,b))}
+ function fadeResult(){
+  if(reduced)return;
+  const image=document.createElement('canvas'),source=renderer.domElement;
+  image.width=source.width;image.height=source.height;image.getContext('2d').drawImage(source,0,0);
+  image.className='result-afterimage';image.setAttribute('aria-hidden','true');host.append(image);
+  const fade=image.animate([{opacity:1},{opacity:0}],{duration:820,easing:'ease-in-out',fill:'forwards'});
+  fade.finished.then(()=>image.remove(),()=>image.remove());
+ }
  const rimPoints=Array.from({length:96},(_,i)=>{const a=2*Math.PI*i/96;return new T.Vector3(1.372*Math.cos(a),1.372*Math.sin(a),.008)});
  const point=new T.Vector3();
- setPage(0);return {setPage,discTop(){
+ setPage(0);return {setPage,fadeResult,discTop(){
   let top=h;for(const v of rimPoints){point.copy(v).applyMatrix4(disc.matrixWorld).project(camera);top=Math.min(top,(1-point.y)*h/2)}return top;
  },imageWindow(){
   const box=new T.Box3().setFromObject(livePlane,true);

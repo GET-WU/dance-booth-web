@@ -1,239 +1,134 @@
-// The moving surface is sampled in poster space. Neighbouring points travel on
-// different curves; the folds at the rim can advance while the centre recedes.
-const vertex = `
-attribute vec2 aPosition;
-varying vec2 uv;
+// Every page bends the same sheet. Scene changes interpolate its geometry and
+// ink palette from the pose currently on screen, even when a swipe reverses.
+const cues=[
+ [ .02, .00,.00,1.00,'9271f3','ff9786','bdffe3',.60],
+ [-.37,-.14,.18,1.16,'cc476c','ff9c61','fff6ab',.24],
+ [ .52, .14,.24,1.03,'7044ac','a786fb','d7edff',.13],
+ [-.22, .23,.04,1.17,'8d7036','e9a969','fff0bb',.18],
+ [ .69,-.16,.29,1.11,'087e89','77c8c6','e6f7ce',.17],
+ [-.58, .08,.36,1.21,'c24494','ff95ba','fee6a4',.22],
+ [ .46,-.18,.14,1.08,'9c382e','f38a3d','ffeaa0',.18],
+ [-.70,-.04,.24,1.17,'5c49ac','bc84c4','ffdd79',.22],
+ [ .14, .17,.08,1.38,'532e58','a2668e','e4a7be',.10],
+ [ .82,-.14,.36,1.04,'4757b6','91b6ca','e4fac6',.25],
+ [-.16, .02,.15,1.14,'8659c9','d7a6dc','c7ffef',.36],
+ [-.36, .04,.19,1.24,'7659a6','b19fdf','dbf7ef',.28],
+ [ .72,-.12,.35,1.06,'7138b3','e785cb','99ffdc',.34],
+ [-.27, .13,.10,1.16,'734ea9','ce9cce','fff3cd',.24],
+ [-.41, .12,.13,1.20,'665183','bc9abe','e9dcc3',.16],
+ [ .67,-.08,.39,1.04,'7543b6','ea8bcf','b9ffcf',.32]
+];
+function state(n){
+ const [turn,shift,bend,zoom,...ink]=cues[n]||cues[0];
+ const rgb=hex=>[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+ return [turn,shift,bend,zoom,...rgb(ink[0]),...rgb(ink[1]),...rgb(ink[2]),ink[3],Number(n===12||n===15)];
+}
+const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
+const vertex='attribute vec2 pos;varying vec2 uv;void main(){uv=vec2(.5+.5*pos.x,.5-.5*pos.y);gl_Position=vec4(pos,0.,1.);}';
+const fragment=`precision mediump float;varying vec2 uv;uniform sampler2D sheet;
+uniform vec4 shape;uniform vec3 inkA,inkB,inkC;uniform float time,nativeInk,cinema;
 void main(){
-  uv=vec2(.5+.5*aPosition.x,.5-.5*aPosition.y);
-  gl_Position=vec4(aPosition,0.,1.);
+ vec2 p=uv-.5;float t=time*.46;
+ float angle=shape.x+.16*sin(4.3*p.y+t)+shape.z*1.8*sin(3.4*p.x-1.7*p.y+t*.72);
+ float ca=cos(angle),sa=sin(angle);
+ vec2 q=vec2(ca*p.x-sa*p.y,sa*p.x+ca*p.y)/shape.w;
+ q+=vec2(shape.y+.05*sin(q.y*6.+t),shape.z*.28+.047*cos(q.x*6.3-t*.78));
+ q=1.-abs(mod(q+.5,2.)-1.);
+ vec3 src=texture2D(sheet,q).rgb;
+ float l=dot(src,vec3(.23,.59,.18)),power=max(max(src.r,src.g),src.b);
+ float v=clamp(l*.74+power*.26,0.,1.);
+ vec3 col=mix(vec3(.044,.030,.068),inkA,smoothstep(.055,.42,v));
+ col=mix(col,inkB,smoothstep(.36,.72,v));col=mix(col,inkC,smoothstep(.67,.96,v));
+ col=mix(col,src,nativeInk);
+ vec3 nearLight=texture2D(sheet,clamp(q+vec2(.012,-.013),0.,1.)).rgb;
+ col+=.10*nearLight*smoothstep(.53,.9,v)*(1.-col);
+ float phi=atan(p.y,p.x),ring=length(p*vec2(.96,1.12))+.04*cos(3.*phi+t);
+ float pulse=exp(-580.*pow(ring-.48-.035*sin(t*2.),2.))*(.35+.65*pow(.5+.5*cos(2.*phi-time*3.1),3.));
+ col+=cinema*pulse*(.55+.45*cos(phi+time*.8+vec3(0.,2.,4.)));
+ gl_FragColor=vec4(col,1.);
 }`;
-const fragment = `
-precision mediump float;
-varying vec2 uv;
-uniform float time, blend, oldPage, newPage;
-uniform sampler2D oldArt, newArt;
-const float tau=6.2831853;
-float cinema(float page){return float(abs(page-12.)<.1||abs(page-15.)<.1);}
-vec2 flow(vec2 p,float page){
-  float film=cinema(page),seed=page*1.71;
-  float speed=.54+mod(page,4.)*.09+film*.6;
-  float t=time*speed+seed;
-  float quiet=(1.-smoothstep(.52,.81,p.y)*(1.-smoothstep(.59,.94,p.x)));
-  float amp=(.054+.021*mod(page,3.))*(.24+.76*quiet);
-  if(abs(page-14.)<.1||abs(page-8.)<.1)amp*=.48;
-  vec2 c=vec2(.48+.23*sin(.55*t),.40+.13*cos(.61*t+seed));
-  vec2 r=p-c;
-  float curl=exp(-5.*dot(r,r));
-  vec2 wave=vec2(sin(7.*p.y+1.15*sin(4.*p.x-t*.65)+t),
-                 cos(5.*p.x+1.3*sin(4.8*p.y+t*.83)-t*.86));
-  vec2 displacement=amp*(wave+2.2*vec2(-r.y,r.x)*curl*sin(t*.88+3.*p.y));
-  displacement+=film*.022*vec2(sin(12.*p.y-t*1.4),cos(10.*p.x+t*.94));
-  vec2 pin=smoothstep(vec2(0.),vec2(.09),p)*smoothstep(vec2(0.),vec2(.09),1.-p);
-  return clamp(p+pin*displacement,0.,1.);
+function gpu(canvas){
+ const gl=canvas.getContext('webgl',{alpha:false,depth:false,antialias:false,powerPreference:'low-power'});
+ if(!gl)return null;
+ const program=gl.createProgram();
+ for(const [type,code] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
+  const shader=gl.createShader(type);gl.shaderSource(shader,code);gl.compileShader(shader);
+  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+  gl.attachShader(program,shader);gl.deleteShader(shader);
+ }
+ gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+ const pos=gl.getAttribLocation(program,'pos');gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
+ const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+ for(const par of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,par,gl.CLAMP_TO_EDGE);
+ for(const par of [gl.TEXTURE_MAG_FILTER,gl.TEXTURE_MIN_FILTER])gl.texParameteri(gl.TEXTURE_2D,par,gl.LINEAR);
+ const u=Object.fromEntries(['shape','inkA','inkB','inkC','time','nativeInk','cinema'].map(k=>[k,gl.getUniformLocation(program,k)]));
+ return {budget:540000,interval:32,setImage(im){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,im)},
+  draw(s,t){gl.viewport(0,0,canvas.width,canvas.height);gl.uniform4fv(u.shape,s.slice(0,4));
+   gl.uniform3fv(u.inkA,s.slice(4,7));gl.uniform3fv(u.inkB,s.slice(7,10));gl.uniform3fv(u.inkC,s.slice(10,13));
+   gl.uniform1f(u.time,t);gl.uniform1f(u.nativeInk,s[13]);gl.uniform1f(u.cinema,s[14]);gl.drawArrays(gl.TRIANGLES,0,3);
+  },dispose(){gl.deleteTexture(tex);gl.deleteBuffer(buffer);gl.deleteProgram(program)}};
 }
-vec3 lights(vec3 color,vec2 p,float page){
-  float film=cinema(page);
-  if(film<.5)return color;
-  // A travelling ribbon carries the pulse around the frame, leaving the movie's centre quiet.
-  vec2 orbit=(p-vec2(.5,.50))*vec2(.92,1.12);
-  float phi=atan(orbit.y,orbit.x);
-  float curved=length(orbit)+.037*sin(3.*phi+.96*time)+.022*cos(5.*phi-1.3*time);
-  float rail=exp(-1650.*pow(curved-.48-.045*sin(.76*time),2.));
-  float beat=pow(.5+.5*cos(phi*2.-time*3.4),3.);
-  vec3 spectrum=.56+.44*cos(tau*(time*.115+phi/tau)+vec3(.1,2.2,4.1));
-  float second=exp(-3100.*pow(curved-.50+.037*cos(2.*phi+time),2.));
-  float angle=.92*sin(time*.88+phi*1.38);
-  vec3 axis=vec3(.57735);
-  color=color*cos(angle)+cross(axis,color)*sin(angle)+axis*dot(axis,color)*(1.-cos(angle));
-  vec3 ribbon=spectrum*rail*(.15+.57*beat)+spectrum.brg*second*(.04+.22*(1.-beat));
-  return clamp(color*(.85+.12*beat)+ribbon,0.,.98);
-}
-vec3 poster(sampler2D art,vec2 at){
- vec3 base=texture2D(art,at).rgb;
- vec2 d=vec2(.014,.010);
- vec3 wide=.25*(texture2D(art,at+d).rgb+texture2D(art,at-d).rgb+
-                texture2D(art,at+vec2(d.x,-d.y)).rgb+texture2D(art,at+vec2(-d.x,d.y)).rgb);
- float peak=max(max(wide.r,wide.g),wide.b);
- return min(vec3(1.),base+.19*wide*smoothstep(.52,.96,peak)*(1.-base));
-}
-void main(){
-  vec3 newer=lights(poster(newArt,flow(uv,newPage)),uv,newPage);
-  if(blend>=1.){gl_FragColor=vec4(newer,1.);return;}
-  vec3 older=lights(poster(oldArt,flow(uv,oldPage)),uv,oldPage);
-  gl_FragColor=vec4(mix(older,newer,blend),1.);
-}`;
-
-function linked(gl) {
-  const program=gl.createProgram();
-  for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
-    const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);
-    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)){
-      const message=gl.getShaderInfoLog(shader);gl.deleteShader(shader);gl.deleteProgram(program);throw Error(message);
-    }
-    gl.attachShader(program,shader);gl.deleteShader(shader);
+// Low-resolution sampling of the same sheet, with a reusable gradient lookup.
+function cpu(canvas){
+ const ctx=canvas.getContext('2d',{alpha:false}),size=384;
+ let pixels,frame;const gradient=new Uint8ClampedArray(256*3);
+ return {budget:43000,interval:75,setImage(im){
+  const temp=document.createElement('canvas');temp.width=temp.height=size;const c=temp.getContext('2d');c.drawImage(im,0,0,size,size);pixels=c.getImageData(0,0,size,size).data;
+ },draw(s,time){
+  const w=canvas.width,h=canvas.height,t=time*.46;
+  if(!frame||frame.width!==w||frame.height!==h)frame=ctx.createImageData(w,h);
+  for(let j=0;j<256;j++){const v=j/255;
+   for(let k=0;k<3;k++){let c=.045+(s[4+k]-.045)*smooth((v-.055)/.365);
+    c+=(s[7+k]-c)*smooth((v-.36)/.36);c+=(s[10+k]-c)*smooth((v-.67)/.29);gradient[j*3+k]=255*c;}
   }
-  gl.linkProgram(program);
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){gl.deleteProgram(program);throw Error('Flow program unavailable')}
-  return program;
+  const mirror=p=>1-Math.abs(((p+.5)%2+2)%2-1);
+  let i=0;for(let y=0;y<h;y++){const py=(y+.5)/h-.5;
+   for(let x=0;x<w;x++,i+=4){const px=(x+.5)/w-.5;
+    const a=s[0]+.16*Math.sin(4.3*py+t)+s[2]*1.8*Math.sin(3.4*px-1.7*py+t*.72);
+    const ca=Math.cos(a),sa=Math.sin(a),qx=(ca*px-sa*py)/s[3],qy=(sa*px+ca*py)/s[3];
+    const u=mirror(qx+s[1]+.05*Math.sin(qy*6+t)),v=mirror(qy+s[2]*.28+.047*Math.cos(qx*6.3-t*.78));
+    const p=4*(Math.floor(v*(size-1))*size+Math.floor(u*(size-1)));
+    const r=pixels[p],g=pixels[p+1],b=pixels[p+2],j=Math.round(.74*(.23*r+.59*g+.18*b)+.26*Math.max(r,g,b))*3;
+    let pulse=0;if(s[14]>.01){const phi=Math.atan2(py,px),ring=Math.hypot(px*.96,py*1.12)+.04*Math.cos(3*phi+t);
+     pulse=s[14]*Math.exp(-580*(ring-.48-.035*Math.sin(t*2))**2)*(.35+.65*(.5+.5*Math.cos(2*phi-time*3.1))**3);}
+    for(let k=0;k<3;k++)frame.data[i+k]=gradient[j+k]*(1-s[13])+pixels[p+k]*s[13]+pulse*180*(.65+.35*Math.cos(k*2+time*.8));
+    frame.data[i+3]=255;
+   }
+  }
+  ctx.putImageData(frame,0,0);
+ },dispose(){}};
 }
-
-function hardware(canvas,gl) {
-  const program=linked(gl),buffer=gl.createBuffer();
-  gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
-  const position=gl.getAttribLocation(program,'aPosition');gl.enableVertexAttribArray(position);
-  gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-  const uniforms={};
-  for(const name of ['oldArt','newArt','time','blend','oldPage','newPage'])uniforms[name]=gl.getUniformLocation(program,name);
-  gl.uniform1i(uniforms.oldArt,0);gl.uniform1i(uniforms.newArt,1);
-  function prepare(image) {
-    const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,image);return texture;
-  }
-  return {budget:670000,interval:42,prepare,release:t=>gl.deleteTexture(t),
-    draw(a,b,mix,t){
-      gl.viewport(0,0,canvas.width,canvas.height);
-      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,a.art);
-      gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,b.art);
-      gl.uniform1f(uniforms.oldPage,a.page);gl.uniform1f(uniforms.newPage,b.page);
-      gl.uniform1f(uniforms.blend,mix);gl.uniform1f(uniforms.time,t);
-      gl.drawArrays(gl.TRIANGLES,0,3);
-    },dispose(){gl.deleteBuffer(buffer);gl.deleteProgram(program);gl.getExtension('WEBGL_lose_context')?.loseContext()}
-  };
-}
-
-// Warp at a coarser resolution on devices without a second WebGL context.
-// Smoothly interpolate the UV and light field inside each small block, instead
-// of evaluating trigonometric functions for every output pixel.
-function software(canvas) {
-  const ctx=canvas.getContext('2d',{alpha:false});
-  const pass=document.createElement('canvas'),paint=pass.getContext('2d',{alpha:false});
-  const width=352,height=416,step=12;
-  let output=null;
-  function prepare(image){
-    const copy=document.createElement('canvas');copy.width=width;copy.height=height;
-    const g=copy.getContext('2d',{willReadFrequently:true});g.drawImage(image,0,0,width,height);
-    // Bake a soft highlight layer once for the low-power renderer.
-    g.save();g.globalCompositeOperation='screen';g.globalAlpha=.14;
-    g.filter='blur(5px) contrast(140%)';g.drawImage(image,0,0,width,height);g.restore();
-    return g.getImageData(0,0,width,height).data;
-  }
-  function point(x,y,page,t){
-    const film=page===12||page===15,seed=page*1.71,phase=t*(.55+(page%4)*.09+Number(film)*.6)+seed;
-    const amp=(page===14||page===8?.032:.081)*(.44+.56*Math.min(1,Math.abs(x-.5)*2+Math.abs(y-.58)));
-    const edge=Math.min(1,x*12,y*12,(1-x)*12,(1-y)*12);
-    const u=x+amp*edge*Math.sin(7*y+1.2*Math.sin(4*x-phase*.65)+phase);
-    const v=y+amp*edge*Math.cos(5*x+1.3*Math.sin(4.8*y+phase*.83)-phase*.86);
-    let glow=0;
-    if(film){
-      const a=Math.atan2(y-.5,x-.5),radius=Math.hypot((x-.5)*.92,(y-.5)*1.12)+.038*Math.sin(3*a+t);
-      glow=Math.exp(-1650*(radius-.48-.045*Math.sin(t*.76))**2)*(.3+.7*(.5+.5*Math.cos(2*a-t*3.4))**3);
-    }
-    return [Math.min(width-1,Math.max(0,u*(width-1))),Math.min(height-1,Math.max(0,v*(height-1))),glow];
-  }
-  function layer(frame,t){
-    const w=canvas.width,h=canvas.height,data=output.data,src=frame.art;
-    const nodes=Math.ceil(w/step)+1,colors=[0,2.2,4.1].map(offset=>40+95*(.5+.5*Math.cos(t*.75+offset)));
-    const row=y=>Array.from({length:nodes},(_,i)=>point(Math.min(i*step,w)/w,y/h,frame.page,t));
-    let top=row(0);
-    for(let sy=0;sy<h;sy+=step){
-      const ey=Math.min(h,sy+step),bottom=row(ey);
-      for(let sx=0,b=0;sx<w;sx+=step,b++){
-        const ex=Math.min(w,sx+step),count=ex-sx;
-        for(let y=sy;y<ey;y++){
-          const f=(y-sy)/(ey-sy),a=top[b],c=bottom[b],d=top[b+1],e=bottom[b+1];
-          let u=a[0]+(c[0]-a[0])*f,v=a[1]+(c[1]-a[1])*f,g=a[2]+(c[2]-a[2])*f;
-          const du=(d[0]+(e[0]-d[0])*f-u)/count,dv=(d[1]+(e[1]-d[1])*f-v)/count,dg=(d[2]+(e[2]-d[2])*f-g)/count;
-          let i=4*(y*w+sx);
-          for(let x=sx;x<ex;x++,u+=du,v+=dv,g+=dg,i+=4){
-            const k=4*((v|0)*width+(u|0));data[i]=src[k]+g*colors[0];data[i+1]=src[k+1]+g*colors[1];data[i+2]=src[k+2]+g*colors[2];data[i+3]=255;
-          }
-        }
-      }
-      top=bottom;
-    }
-    paint.putImageData(output,0,0);
-  }
-  return {budget:91000,interval:80,prepare,release(){},dispose(){},draw(a,b,mix,t){
-    if(pass.width!==canvas.width||pass.height!==canvas.height||!output){
-      pass.width=canvas.width;pass.height=canvas.height;output=paint.createImageData(pass.width,pass.height);
-    }
-    if(mix<1){layer(a,t);ctx.globalAlpha=1;ctx.drawImage(pass,0,0)}
-    layer(b,t);ctx.globalAlpha=mix;ctx.drawImage(pass,0,0);ctx.globalAlpha=1;
-  }};
-}
-
 export function mountFlowField(host=document.querySelector('.inkfield')){
-  if(!host)return ()=>{};
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)'),wide=matchMedia('(min-aspect-ratio:1/1)');
-  let canvas,engine,observer,current=null,previous=null,queued=null,request=0,raf=0,last=-Infinity,transition=0,visibleTime=0,nowThen=0,stopped=false;
-  function stopEngine(){
-    cancelAnimationFrame(raf);raf=0;request++;
-    if(engine){for(const item of [current,previous,queued])if(item)engine.release(item.art);engine.dispose()}
-    current=previous=queued=null;engine=null;canvas?.remove();canvas=null;last=-Infinity;nowThen=0;
-  }
-  function startEngine(forceSoftware=false){
-    if(reduce.matches||stopped||engine)return;
-    canvas=document.createElement('canvas');canvas.className='poster-flow';
-    if(!forceSoftware){
-      try{const gl=canvas.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'});if(gl)engine=hardware(canvas,gl)}catch{}
-    }
-    if(!engine){canvas=document.createElement('canvas');canvas.className='poster-flow';engine=software(canvas)}
-    canvas.addEventListener('webglcontextlost',event=>{
-      if(stopped||event.target!==canvas||!engine)return;
-      event.preventDefault();stopEngine();startEngine(true);
-    });
-    host.append(canvas);resize();reload();schedule();
-  }
-  function resize(){
-    if(!canvas||!engine)return;
-    const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);
-    const scale=Math.min(1.4,window.devicePixelRatio||1,Math.sqrt(engine.budget/(w*h)));
-    canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));last=-Infinity;
-  }
-  function startFrame(item){
-    if(previous)engine.release(previous.art);
-    previous=current;current=item;transition=visibleTime;
-  }
-  async function reload(){
-    if(!engine)return;
-    const stamp=++request;
-    const declaration=getComputedStyle(host).getPropertyValue(wide.matches?'--poster-wide':'--poster-mobile').trim();
-    const match=/^url\(\s*["']?(.*?)["']?\s*\)$/.exec(declaration);
-    if(!match)return;
-    const page=Number(document.body.dataset.page)||0;
-    if(current?.src===match[1]&&current.page===page&&!queued)return;
-    const image=new Image();image.src=match[1];
-    try{
-      await image.decode();
-      if(stamp!==request||stopped||!engine)return;
-      const item={src:match[1],page,art:engine.prepare(image)};
-      if(queued){engine.release(queued.art);queued=null}
-      if(previous)queued=item;else startFrame(item);
-      last=-Infinity;schedule();
-    }catch{/* A failed load leaves the CSS poster available underneath. */}
-  }
-  function schedule(){if(!raf&&!document.hidden&&engine)raf=requestAnimationFrame(tick)}
-  function tick(now){
-    raf=0;if(!engine||document.hidden)return;
-    if(nowThen)visibleTime+=Math.min(.12,(now-nowThen)/1000);nowThen=now;
-    if(current&&now-last>=engine.interval){
-      last=now;const p=previous?Math.min(1,(visibleTime-transition)/.72):1;
-      engine.draw(previous||current,current,p*p*(3-2*p),visibleTime);
-      canvas.style.opacity='1';
-      if(p===1&&previous){engine.release(previous.art);previous=null;if(queued){const next=queued;queued=null;startFrame(next)}}
-    }
-    schedule();
-  }
-  function preference(){if(reduce.matches)stopEngine();else startEngine()}
-  function visibility(){nowThen=0;if(document.hidden){cancelAnimationFrame(raf);raf=0}else schedule()}
-  observer=new MutationObserver(reload);observer.observe(document.body,{attributes:true,attributeFilter:['data-page']});
-  reduce.addEventListener('change',preference);wide.addEventListener('change',reload);
-  const size=new ResizeObserver(resize);size.observe(host);
-  document.addEventListener('visibilitychange',visibility);startEngine();
-  return ()=>{stopped=true;observer.disconnect();size.disconnect();reduce.removeEventListener('change',preference);wide.removeEventListener('change',reload);document.removeEventListener('visibilitychange',visibility);stopEngine()};
+ const reduced=matchMedia('(prefers-reduced-motion:reduce)'),wide=matchMedia('(min-aspect-ratio:1/1)');
+ let to=state(Number(document.body.dataset.page)),from=to.slice(),current=to.slice();
+ let time=0,start=-2,previous=0,last=-Infinity,raf=0,ready=false,revision=0,stopped=false;
+ let canvas,engine;
+ function install(software=false){
+  canvas=document.createElement('canvas');canvas.className='poster-flow';
+  if(!software){try{engine=gpu(canvas)}catch{engine=null}}
+  if(!engine){canvas=document.createElement('canvas');canvas.className='poster-flow';engine=cpu(canvas)}
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();canvas.remove();engine=null;ready=false;install(true)});
+  host.append(canvas);resize();load();
+ }
+ function resize(){const w=host.clientWidth,h=host.clientHeight,scale=Math.min(devicePixelRatio||1,Math.sqrt(engine.budget/Math.max(1,w*h)));
+  canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));last=-Infinity;schedule();}
+ async function load(){
+  const id=++revision,im=new Image(),source=getComputedStyle(host).getPropertyValue(wide.matches?'--fluid-wide':'--fluid-mobile').trim();
+  im.src=source.replace(/^url\(["']?|["']?\)$/g,'');
+  try{await im.decode();if(id!==revision||stopped)return;engine.setImage(im);ready=true;last=-Infinity;schedule()}catch{}
+ }
+ function change(){from=current.slice();to=state(Number(document.body.dataset.page));start=time;last=-Infinity;schedule()}
+ function schedule(){if(!raf&&!stopped&&!document.hidden)raf=requestAnimationFrame(draw)}
+ function draw(now){raf=0;if(document.hidden||stopped)return;
+  if(previous)time+=Math.min(.12,(now-previous)/1000);previous=now;
+  const v=reduced.matches?1:smooth((time-start)/1.15);current=from.map((a,i)=>a+(to[i]-a)*v);
+  if(ready&&now-last>=engine.interval){engine.draw(current,reduced.matches?0:time);canvas.style.opacity='1';last=now}
+  if(!reduced.matches)schedule();
+ }
+ function visible(){previous=0;if(!document.hidden)schedule()}
+ install();const obs=new MutationObserver(change);obs.observe(document.body,{attributes:true,attributeFilter:['data-page']});
+ const size=new ResizeObserver(resize);size.observe(host);wide.addEventListener('change',load);reduced.addEventListener('change',change);document.addEventListener('visibilitychange',visible);
+ return ()=>{stopped=true;cancelAnimationFrame(raf);size.disconnect();obs.disconnect();wide.removeEventListener('change',load);reduced.removeEventListener('change',change);document.removeEventListener('visibilitychange',visible);engine.dispose();canvas.remove()};
 }

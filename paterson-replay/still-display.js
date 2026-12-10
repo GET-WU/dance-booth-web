@@ -67,7 +67,8 @@ export function flatGallery(host){
     Object.assign(ghost.style,{transform:style.transform,width:style.width,opacity:style.opacity});
     ghost.inert=true;ghost.setAttribute('aria-hidden','true');host.append(ghost);
     const sign=n>=previous?-1:1;
-    const motion=ghost.animate([{transform:style.transform,opacity:style.opacity},{transform:'translateY('+(sign*113)+'vh) '+style.transform+' rotateY(68deg)',opacity:0}],{duration:850,easing:'cubic-bezier(.40,0,.65,1)',fill:'forwards'});
+    const exit=n===0&&previous===13?style.transform:'translateY('+(sign*113)+'vh) '+style.transform+' rotateY(68deg)';
+    const motion=ghost.animate([{transform:style.transform,opacity:style.opacity},{transform:exit,opacity:0}],{duration:850,easing:'cubic-bezier(.40,0,.65,1)',fill:'forwards'});
     motion.finished.then(()=>ghost.remove(),()=>ghost.remove());
    }
    el.getAnimations().forEach(a=>a.cancel());el.hidden=true;el.style.opacity='1';el.style.transition='none';
@@ -77,6 +78,7 @@ export function flatGallery(host){
   if(n===0&&previous!==1)entry=0;
   time=performance.now();rewind=0;generation++;
   showStill();arrange();
+  if(n===0&&previous!==1&&!reduced)still.animate([{transform:'translateY(108vh) '+still.style.transform},{transform:still.style.transform}],{duration:1050,delay:previous===13?170:0,fill:'backwards',easing:'cubic-bezier(.32,.04,.2,1)'});
   if(startPose&&!reduced)frame.animate([{transform:startPose,width:startWidth},{transform:frame.style.transform,width:frame.style.width}],{duration:970,easing:'cubic-bezier(.3,0,.18,1)'});
   if(n===13&&!reduced){
    if(previous===12){

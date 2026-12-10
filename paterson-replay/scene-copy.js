@@ -29,7 +29,8 @@ export function revealCopy(old,element,from,to){
  if(reduced.matches){old?.remove();return}
  if(old){
   const bridge=from===8&&to===9;
-  const animation=old.animate([{opacity:1,transform:'none'},{opacity:.78,offset:.28},{opacity:0,transform:bridge?'translate(-7%,-10%) scale(.92)':'translateY(-22px) scale(.98)'}],{duration:bridge?730:510,easing:'cubic-bezier(.3,0,.3,1)',fill:'forwards'});
+  const replay=from===13&&to===0;
+  const animation=old.animate([{opacity:1,transform:'none'},{opacity:.78,offset:.28},{opacity:0,transform:replay?'none':bridge?'translate(-7%,-10%) scale(.92)':'translateY(-22px) scale(.98)'}],{duration:replay?820:bridge?730:510,easing:'cubic-bezier(.3,0,.3,1)',fill:'forwards'});
   animation.finished.finally(()=>{old.remove();if(outgoing===old)outgoing=null});
  }
  if(!element||element.hidden||element.id==='mixCanvas')return;

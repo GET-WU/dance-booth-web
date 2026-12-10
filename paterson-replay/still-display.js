@@ -1,5 +1,5 @@
 import {openingMs,openingPose,insertionPose} from './opening.js';
-import {compositePrints} from './print-fallback.js';
+import {compositePrints,resultOrb} from './print-fallback.js?v=7.5';
 
 // These are transparent studio renders of the same meshes, used on devices without WebGL.
 const prints=['art/print-01.webp','art/print-02.webp','art/print-03.webp','art/print-04.webp','art/print-05.webp','art/print-06.webp'];
@@ -13,6 +13,7 @@ export function flatGallery(host){
  const still=group('art/still-0.webp'),tray=group('art/case-open.webp',714/368),disc=group('art/disc.webp'),orb=group('art/prism.webp');
  for(let i=0;i<6;i++)cards.push(group(prints[i],i===0?714/634:582/714));
  const frame=cards[5],live=document.createElement('video');live.playsInline=true;live.muted=true;live.className='baked-photo';live.hidden=true;frame.append(live);
+ frame.classList.add('memory-print');
  const overlay=new Image();overlay.className='baked-photo';overlay.hidden=true;frame.append(overlay);
  let rewind=0,opening=0,entry=0;
  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
@@ -95,7 +96,12 @@ export function flatGallery(host){
  function exitPage(){if(page>=3&&page<=7&&!reduced)still.animate([{transform:still.style.transform},{transform:still.style.transform+' translateY(-65vh) rotateY(75deg)'}],{duration:460,fill:'forwards'})}
  function photo(n,url){photos[n]=url;let im=cards[n-1].querySelector('.baked-photo');if(!im){im=new Image();im.className='baked-photo';cards[n-1].append(im)}im.src=url;showStill()}
  function cameraFeed(video){live.hidden=!video;live.srcObject=video?.srcObject||null;if(video){overlay.hidden=true;live.play().catch(()=>{})}else live.pause()}
- function printPhoto(url){overlay.hidden=!url;if(url){overlay.src=url;live.hidden=true}}
+ let orbPhoto=null;
+ function printPhoto(url){
+  overlay.hidden=!url;if(url){overlay.src=url;live.hidden=true}
+  if(orbPhoto===url)return;orbPhoto=url;orb.firstElementChild.src='art/prism.webp';
+  if(url)resultOrb(url).then(src=>{if(orbPhoto===url)orb.firstElementChild.src=src}).catch(()=>{});
+ }
  function aim(x,y,direct=false){if(reduced&&!direct)return;xTilt=x;yTilt=y;arrange()}
  window.addEventListener('resize',arrange);
  return {setPage,exitPage,discTop:()=>disc.getBoundingClientRect().top,canInsert:()=>opening>=.999,rewindTo(t){rewind=t},imageWindow(){return frame.querySelector('.baked-photo').getBoundingClientRect()},render(){if(page<=2)arrange()},photo,aim,cameraFeed,printPhoto};

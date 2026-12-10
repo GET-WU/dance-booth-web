@@ -65,3 +65,7 @@ body:is([data-page="14"],[data-page="15"]) .stage{visibility:hidden}
 #tiltIntro p{margin:6px 0 19px;color:#f2e9e8}
 .tilt-choices{display:flex;align-items:center;gap:8px}.tilt-choices button{min-height:44px;border-radius:99px;padding:8px 14px;font-weight:750}
 #tiltAllow{color:#211b2a;background:#d8ff61;border:0}#tiltSkip{background:transparent;border:1px solid #fff5}
+
+body[data-page="13"] .memory-print::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 87% 83%,#ffc9cfc4,transparent 48%);clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,5.4% 6.5%,5.4% 77.9%,94.6% 77.9%,94.6% 6.5%,5.4% 6.5%);animation:memory-paper-light 1.25s ease-out both}
+@keyframes memory-paper-light{0%,32%{opacity:0}100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){body[data-page="13"] .memory-print::after{animation:none}}

@@ -53,7 +53,7 @@ let page=-1,epoch=0,busy=false,showing=true,clock=0,prevTime=0,controller=null;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let openingNext=false,dateStart=null,dateFade=null;
 let finaleUrl='',takeHistory=[],shareFile=null,shareVersion=0,memoryModule,storageNotice='',captureTask=null;
-const memories=()=>memoryModule ||= import('./memories.js?v=7.6');
+const memories=()=>memoryModule ||= import('./memories.js?v=7.7');
 document.body.classList.toggle('guest',!!guest);
 if(!guest)memories().then(m=>m.listTakes()).then(rows=>{takeHistory=rows;if(!latest)latest=rows[0]||null;if(location.hash.startsWith('#/gallery'))restoreLibrary()}).catch(()=>{});
 const accents=['999+','磁帶基','啊姨死爹嚕喲～','22 隻雞翼唔使囉。','金色記憶球','交畀你。'];
@@ -134,6 +134,7 @@ function setPage(n,from=-1){
  if(n===2){dateStart=null;$('dateReel').style.visibility='hidden';dateAt(0)}
  $('leaveRetake').hidden=n!==11||mode!=='retake';
  if(n===11){$('retry').hidden=true;$('shutter').hidden=true;$('cameraStatus').textContent=''}
+ if(n===10&&!guest&&mode==='first')memories().then(m=>{if(page===10&&mode==='first')m.prepareClip(clip,finaleUrl||'encore.mp4')});
  const item=pages[n];
  if(item){heading(item,n);$('meta').textContent=item.meta;$('lines').replaceChildren(...item.lines.map(para));$('media').replaceChildren();
    if(item.song&&songs[n-2]){
@@ -170,8 +171,7 @@ async function takePicture(){
  const surface=$('mixCanvas');surface.width=surface.height=720;
  const side=Math.min(cam.videoWidth,cam.videoHeight);
  surface.getContext('2d').drawImage(cam,(cam.videoWidth-side)/2,(cam.videoHeight-side)/2,side,side,0,0,720,720);
- const origin=controller?.imageWindow?.();
- stopCamera();setPage(12,11);controller?.printPhoto(photo);moveSurface(surface,origin);
+ stopCamera();setPage(12,11);
  $('mixStatus').textContent='';$('playClip').hidden=true;
  const run=m.compose({canvas:$('mixCanvas'),video:clip,photo,source:finaleUrl||'encore.mp4',onBlocked:play=>{
    $('playClip').textContent='播放';$('playClip').hidden=false;$('playClip').onclick=()=>{play();$('playClip').hidden=true}
@@ -209,6 +209,7 @@ async function frontCamera(){
 async function cameraEntry(){
  if(waiting||busy||drawer.open)return;
  if(page!==11)setPage(11,page);
+ if(!guest&&mode!=='replay')memories().then(m=>{if(page===11)m.prepareClip(clip,finaleUrl||'encore.mp4')});
  const id=++askId;waiting=true;$('retry').hidden=true;$('cameraStatus').textContent='';
  try{
    await pause(reduced?0:960);

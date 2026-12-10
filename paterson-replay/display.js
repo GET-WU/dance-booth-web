@@ -1,0 +1,204 @@
+import {openingMs,openingPose,insertionPose} from './opening.js';
+import * as T from './vendor/three.module.js';
+import {makeDisplay} from './objects.js?v=7.2';
+
+const clamp=x=>Math.max(0,Math.min(1,x));
+const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
+const mix=T.MathUtils.lerp;
+function pose(x,y,z,s,rx=0,ry=0,rz=0){
+ return {pos:new T.Vector3(x,y,z),q:new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),s};
+}
+function read(m){return {pos:m.position.clone(),q:m.quaternion.clone(),s:m.scale.x}}
+function place(m,target,origin,t=1){
+ if(origin){m.position.lerpVectors(origin.pos,target.pos,t);m.quaternion.slerpQuaternions(origin.q,target.q,t);m.scale.setScalar(mix(origin.s,target.s,t))}
+ else{m.position.copy(target.pos);m.quaternion.copy(target.q);m.scale.setScalar(target.s)}
+}
+export function gallery(host){
+ const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:true});
+ renderer.setPixelRatio(Math.min(1.75,devicePixelRatio||1));renderer.setClearColor(0,0);renderer.outputColorSpace=T.SRGBColorSpace;host.prepend(renderer.domElement);
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(29,1,1,20000);
+ const art=makeDisplay(renderer);art.lights(scene);
+ const {jewel,pages,stacked}=art,card=stacked[5],disc=jewel.disc;
+ const orb=art.createMemoryBall?.(true)||new T.Group();scene.add(jewel.object,disc,...pages,...stacked,orb);
+ const bounds=pages.map(obj=>{
+  obj.updateMatrixWorld(true);
+  const box=new T.Box3();
+  obj.traverse(node=>{
+   if(!node.isMesh||node.userData.excludeFromBounds)return;
+   node.geometry.computeBoundingBox();
+   box.union(node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld));
+  });
+  const paper=new T.Box3().setFromObject(obj.children[0],true);
+  return {center:box.getCenter(new T.Vector3()),size:box.getSize(new T.Vector3()),paperWidth:paper.max.x-paper.min.x};
+ });
+ const all=[jewel.object,disc,...pages,...stacked,orb];
+ let page=-1,source=-1,start=0,leaving=0,lastDraw=0,aimX=0,aimY=0,tx=0,ty=0;
+ let origins=new Map(),w=1,h=1,zone;
+ let casePhase=0,phaseAtEntry=0,rewind=0,fanAnchor=null;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function resize(){
+  w=host.clientWidth;h=host.clientHeight;if(!w||!h)return;
+  renderer.setSize(w,h,false);
+  const distance=1.9*Math.max(w,h);
+  camera.aspect=w/h;camera.position.z=distance;camera.fov=T.MathUtils.radToDeg(2*Math.atan(h/(2*distance)));
+  camera.far=distance*6;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+  const box=document.getElementById('stageWrap').getBoundingClientRect();
+  zone={x:box.left+box.width/2-w/2,y:h/2-box.top-box.height/2,width:box.width,height:box.height};
+ }
+ const observer=new ResizeObserver(resize);observer.observe(host);observer.observe(document.getElementById('stageWrap'));resize();
+ function framed(x,y,z,size,rx=0,ry=0,rz=0){
+  const scale=1-z/camera.position.z;return pose(x*scale,y*scale,z,size*scale,rx,ry,rz);
+ }
+ function setPage(n,from=-1,anchor=null){
+  fanAnchor=anchor;
+  origins=new Map(all.filter(m=>m.visible && page>=0).map(m=>[m,read(m)]));
+  phaseAtEntry=casePhase;
+  if(n===1&&from!==0)phaseAtEntry=from===2?.22:0;
+  if(n===0&&from!==1)phaseAtEntry=0;
+  source=from;page=n;rewind=0;start=performance.now();leaving=0;all.forEach(m=>m.visible=false);resize();
+  render(start,true);
+ }
+ function render(now,force=false){
+  if(!force&&now-lastDraw<32)return;lastDraw=now;
+  all.forEach(m=>m.visible=false);
+  const age=Math.max(0,now-start),enter=reduced?1:ease(age/900),exit=leaving&&!reduced?ease((now-leaving)/460):0;
+  tx+=((reduced?0:aimX)-tx)*.14;ty+=((reduced?0:aimY)-ty)*.14;
+  art.setTime?.(reduced?0:now/1000);
+  const bob=reduced?0:Math.sin(now/1500)*3;
+  const {width:zw,height:zh,x,y}=zone;
+  function show(m,to,t=enter,init=null){m.visible=true;place(m,to,origins.get(m)||init,t)}
+  if(page<=2){
+   // The disc rides the tray until the lid has physically swung past its edge.
+   const goal=page===0?0:1,distance=Math.abs(goal-phaseAtEntry);
+   const travel=distance<.001?1:clamp(age/(openingMs*distance));
+   casePhase=page===2?1:reduced?(page===1&&age<2450?.5:goal):mix(phaseAtEntry,goal,travel);
+   const {lid,release:raise,float,focus,spread}=openingPose(casePhase);
+   jewel.hinge.rotation.y=-lid*2.69;
+   const closedSize=Math.min(zw*.84/3.35,zh*.86/3.3);
+   const openSize=Math.min(zw*.83/6.0,zh*.61/3.2);
+   const closed=pose(x,y+bob,0,closedSize,-.16+ty*.23,tx*.37+.17,.115);
+   const open=pose(x+openSize*1.36,y-zh*.13,0,openSize,-.34+ty*.16,-.04+tx*.21,.015);
+   const size=Math.min(zw*.70/2.72,zh*.65/2.72);
+   const hovering=framed(0,y+zh*.105,openSize*2.8,size,.32+ty*.16,tx*.30,-.025);
+   if(page<2){
+    jewel.object.visible=true;place(jewel.object,open,closed,spread);
+    if(focus>0){
+     jewel.object.updateMatrixWorld(true);
+     const center=jewel.object.worldToLocal(jewel.inner.getWorldPosition(new T.Vector3()));
+     const closeup=pose(x,y,0,Math.min(zw*.88/3.12,zh*.91/2.94),-.025+ty*.045,-(Math.PI-2.69)+tx*.055,-.012);
+     closeup.pos.sub(center.multiplyScalar(closeup.s).applyQuaternion(closeup.q));
+     place(jewel.object,closeup,read(jewel.object),focus);
+    }
+    if(page===0&&source!==1&&!reduced){
+     const rise=ease((age-(source===13?170:0))/1050);
+     jewel.object.position.y-=(1-rise)*(h+closedSize*2.2);jewel.object.rotation.y+=(1-rise)*.17;
+    }
+    if(page===1&&source===0&&age<550&&origins.has(jewel.object))place(jewel.object,read(jewel.object),origins.get(jewel.object),ease(age/550));
+    if(source===2&&age<650&&origins.has(jewel.object))place(jewel.object,read(jewel.object),origins.get(jewel.object),ease(age/650));
+    jewel.object.updateMatrixWorld(true);
+    const seated=read(jewel.object);
+    seated.pos.copy(jewel.object.localToWorld(new T.Vector3(.09,0,.22+raise*.73)));
+    disc.visible=true;place(disc,hovering,seated,float);
+    if(source===2&&page===1&&age<650&&origins.has(disc))place(disc,read(disc),origins.get(disc),ease(age/650));
+   }else{
+    if(age<800&&!reduced){
+     const a=origins.get(jewel.object)||open;
+     show(jewel.object,pose(a.pos.x,a.pos.y-h*1.15,-a.s,a.s*.86,-.7,.18,-.04),ease(age/800),a);
+    }
+    const a=origins.get(disc)||hovering;
+    const {align,hand,motor}=insertionPose(rewind);
+    const k=1-a.pos.z/camera.position.z;
+    const centerY=mix(mix(a.pos.y/k,-h/2,hand),-h/2-size*1.43,motor);
+    const target=framed(0,centerY,a.pos.z,a.s/k);
+    disc.visible=true;place(disc,target);
+    disc.quaternion.slerpQuaternions(a.q,target.q,align);
+
+   }
+  }else if(page>=3&&page<=7){
+   const i=page-3,m=pages[i],b=bounds[i],s=Math.min(zw*(i===0?.94:.84)/b.paperWidth, Math.min(w*.95,zw*1.07)/b.size.x,zh*.98/b.size.y);
+   const rot=new T.Euler(-.075+ty*.20,tx*.34-(1-enter)*1.14+exit*1.32,[-.055,-.03,.04,-.07,.055][i]);
+   const c=b.center.clone().multiplyScalar(s).applyEuler(rot);
+   m.visible=true;m.scale.setScalar(s);m.rotation.copy(rot);
+   m.position.set(x-c.x,y+bob-c.y-(1-enter)*h*.91+exit*h*.72,-c.z);
+  }else if(page===9||page===10&&source===9&&age<900){
+   const gather=page===9;const size=Math.min(zw/5.42,zh/2.98);
+   stacked.slice(0,gather?6:5).forEach((m,i)=>{
+    const d=i-2.5;const to=pose(x+d*.53*size,y+(.20-Math.abs(d)*.14)*size+bob,i*size*.17,size*(i===0?.73:.93),-.10+ty*.17,.06+tx*.2,-d*.14);
+    const fly=pose(x+Math.cos(i*1.15)*w*.9,y+Math.sin(i*1.15)*h*.8,0,to.s,-.16,1.15,-d*.35);
+    if(gather){
+     const lead=i===5&&fanAnchor;
+     const initial=lead?pose(fanAnchor.x-w/2,h/2-fanAnchor.y,0,to.s*.015,0,-.8,.28):fly;
+     show(m,to,reduced?1:ease((age-(lead?35:i*50))/(lead?980:760)),initial);
+    }
+    else{const a=origins.get(m)||to;show(m,pose(a.pos.x-w*.6,a.pos.y+h*.65,a.pos.z,a.s*.68,-.3,-1.35,-.25),enter,a)}
+   });
+  }
+  if(page===10||page===11||page===13){
+   let to;
+   if(page===10){const s=Math.min(zw*.72/1.77,zh*.89/2.17);to=framed(x,y+bob,100,s,-.09+ty*.17,.12+tx*.25,-.105)}
+   if(page===11){const s=Math.min(w*.91/1.77,h*.82/2.17);to=framed(0,8,110,s,0,0,0)}
+   if(page===13){const s=Math.min(w*.57/1.77,h*.47/2.17);to=pose(-s*.23,h*.085,0,s,-.32+ty*.08,.12+tx*.12,-.19);
+    const b=to.s*.52;orb.visible=true;orb.scale.setScalar(b);orb.position.set(mix(w*.75,b*1.18,ease(age/1250)),h*.085-b*1.38,b*1.32);orb.rotation.set(.18,-(1-ease(age/1250))*4,.25)}
+   // Match the small printed photo in the last frame of the square film.
+   const filmSize=Math.min(w,h*(h<=480?.86:.80));
+   const initial=page===13&&source===12
+    ?pose(filmSize*.344,-filmSize*.325,0,filmSize*.225/1.58,0,0,.065)
+    :pose(to.pos.x,to.pos.y-h*.95,to.pos.z,to.s*.83,-.2,.78,-.15);
+   show(card,to,reduced?1:ease(age/970),initial);
+  }
+  // Both generations occupy one scene throughout a turn. The outgoing model
+  // continues from its last drawn pose while the new one is already arriving.
+  if(age<950&&!reduced&&!(page===0&&source===13)){
+   const t=ease(age/950),direction=page>=source?1:-1;
+   for(const [m,a] of origins){
+    if((page===10&&source===9&&stacked.slice(0,5).includes(m))||m.visible||page<=2&&(m===jewel.object||m===disc)||source===2&&m===disc)continue;
+    const exitPose=pose(a.pos.x-direction*w*.27,a.pos.y+direction*h*1.35,a.pos.z-65,a.s*.78,-.14,direction*1.4,-.20*direction);
+    m.visible=true;place(m,exitPose,a,t);
+   }
+  }
+  if(feedSurface.visible)feedSurface.material.opacity=reduced?1:ease((now-feedStart)/360);
+  renderer.render(scene,camera);
+ }
+ const livePlane=card.children.find(o=>o.userData.print===6);
+ const feedSurface=livePlane.clone();feedSurface.userData={};feedSurface.material=livePlane.material.clone();
+ feedSurface.material.transparent=true;feedSurface.material.depthWrite=false;
+ feedSurface.position.z+=.003;feedSurface.visible=false;card.add(feedSurface);
+ let feed=null,feedStart=0,frameToken=0,photoKey='';
+ function setFeed(map){
+  const old=feed;feed=map;feedSurface.visible=!!map;feedSurface.material.map=map;
+  feedSurface.material.opacity=0;feedSurface.material.needsUpdate=true;feedStart=performance.now();old?.dispose();
+ }
+ function cameraFeed(video){
+  frameToken++;photoKey='';
+  if(!video){setFeed(null);return}
+  const m=new T.VideoTexture(video);m.colorSpace=T.SRGBColorSpace;crop(m,video.videoWidth,video.videoHeight);setFeed(m);
+ }
+ const loader=new T.TextureLoader();
+ function printPhoto(url){
+  if(url&&photoKey===url)return;
+  const id=++frameToken;photoKey=url||'';
+  if(!url){setFeed(null);return}
+  loader.load(url,m=>{if(id!==frameToken){m.dispose();return}m.colorSpace=T.SRGBColorSpace;setFeed(m)},undefined,()=>{if(id===frameToken)photoKey=''});
+ }
+ const imported=new Map();
+ function crop(m,w,h){const r=w/h||1;if(r>1){m.repeat.x=1/r;m.offset.x=(1-m.repeat.x)/2}else{m.repeat.y=r;m.offset.y=(1-r)/2}}
+ function photo(n,url){if(n<1||n>5)return;loader.load(url,m=>{m.colorSpace=T.SRGBColorSpace;crop(m,m.image.width,m.image.height);const old=imported.get(n);imported.set(n,m);for(const obj of [pages[n-1],stacked[n-1]])obj.traverse(o=>{if(o.userData.print===n){o.material.map=m;o.material.needsUpdate=true}});old?.dispose()})}
+ function aim(a,b){aimX=Math.max(-1,Math.min(1,a));aimY=Math.max(-1,Math.min(1,b))}
+ function fadeResult(){
+  if(reduced)return;
+  const image=document.createElement('canvas'),source=renderer.domElement;
+  image.width=source.width;image.height=source.height;image.getContext('2d').drawImage(source,0,0);
+  image.className='result-afterimage';image.setAttribute('aria-hidden','true');host.append(image);
+  const fade=image.animate([{opacity:1},{opacity:0}],{duration:820,easing:'ease-in-out',fill:'forwards'});
+  fade.finished.then(()=>image.remove(),()=>image.remove());
+ }
+ const rimPoints=Array.from({length:96},(_,i)=>{const a=2*Math.PI*i/96;return new T.Vector3(1.372*Math.cos(a),1.372*Math.sin(a),.008)});
+ const point=new T.Vector3();
+ setPage(0);return {setPage,fadeResult,discTop(){
+  let top=h;for(const v of rimPoints){point.copy(v).applyMatrix4(disc.matrixWorld).project(camera);top=Math.min(top,(1-point.y)*h/2)}return top;
+ },imageWindow(){
+  const box=new T.Box3().setFromObject(livePlane,true);
+  const lo=box.min.project(camera),hi=box.max.project(camera);
+  return {left:(1+lo.x)*w/2,top:(1-hi.y)*h/2,width:(hi.x-lo.x)*w/2,height:(hi.y-lo.y)*h/2};
+ },canInsert:()=>casePhase>=.999,rewindTo(value){rewind=value},exitPage(){leaving=performance.now()},render,photo,aim,cameraFeed,printPhoto};
+}

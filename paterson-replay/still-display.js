@@ -1,6 +1,6 @@
 import {tiltAngle} from './tilt.js?v=7.8';
-import {openingMs,openingPose,insertionPose} from './opening.js';
-import {compositePrints,resultOrb} from './print-fallback.js?v=7.6';
+import {openingMs,openingPose,insertionPose,driveLayout} from './opening.js?v=7.9';
+import {compositePrints} from './print-fallback.js?v=7.9';
 
 // These are transparent studio renders of the same meshes, used on devices without WebGL.
 const prints=['art/print-01.webp','art/print-02.webp','art/print-03.webp','art/print-04.webp','art/print-05.webp','art/print-06.webp'];
@@ -12,6 +12,7 @@ export function flatGallery(host){
   return el;
  };
  const still=group('art/still-0.webp'),tray=group('art/case-open.webp',714/368),disc=group('art/disc.webp'),orb=group('art/prism.webp');
+ const back=group('art/drive-back.webp',2),front=group('art/drive-front.webp',2);
  for(let i=0;i<6;i++)cards.push(group(prints[i],i===0?714/634:582/714));
  const frame=cards[5],live=document.createElement('video');live.playsInline=true;live.muted=true;live.className='baked-photo';live.hidden=true;frame.append(live);
  still.classList.add('baked-track');orb.classList.add('baked-orb');
@@ -48,7 +49,11 @@ export function flatGallery(host){
   }
   if(page===2){
    const sz=Math.min(a.w*.7,a.h*.65),{align,hand,motor}=insertionPose(rewind);
-   put(disc,mix(a.x,w/2,align),mix(mix(a.y-a.h*.105,h,hand),h+sz*.55,motor),sz,-2*(1-align),yaw*(1-align),(8+pitch)*(1-align));
+   const {unit,slotY}=driveLayout(w,h),lift=reduced?1:smooth((performance.now()-time)/520);
+   const center=slotY+unit*(.945+1.8*(1-lift));
+   put(back,w/2,center,4.5*unit);put(front,w/2,center,4.5*unit);
+   back.style.zIndex=1;disc.style.zIndex=2;front.style.zIndex=3;
+   put(disc,mix(a.x,w/2,align),mix(mix(a.y-a.h*.105,slotY,hand),slotY+sz*.55,motor),sz,-2*(1-align),yaw*(1-align),(8+pitch)*(1-align));
   }
   if(page===9){const s=Math.min(a.w/5.42,a.h/3);cards.forEach((el,i)=>{const d=i-2.5;put(el,a.x+d*.53*s,a.y+Math.abs(d)*s*.14,s*(i===0?2.02:1.65),d*8,yaw,pitch)})}
   if(page===10)put(frame,a.x,a.y,Math.min(a.w*.72,a.h*.72),6,yaw,pitch);
@@ -71,11 +76,11 @@ export function flatGallery(host){
     Object.assign(ghost.style,{transform:style.transform,width:style.width,opacity:style.opacity});
     ghost.inert=true;ghost.setAttribute('aria-hidden','true');host.append(ghost);
     const sign=n>=previous?-1:1;
-    const exit=n===0&&previous===13?style.transform:'translateY('+(sign*113)+'vh) '+style.transform+' rotateY(68deg)';
+    const exit=el===front||el===back?'translateY(42vh) '+style.transform:n===0&&previous===13?style.transform:'translateY('+(sign*113)+'vh) '+style.transform+' rotateY(68deg)';
     const motion=ghost.animate([{transform:style.transform,opacity:style.opacity},{transform:exit,opacity:0}],{duration:850,easing:'cubic-bezier(.40,0,.65,1)',fill:'forwards'});
     motion.finished.then(()=>ghost.remove(),()=>ghost.remove());
    }
-   el.getAnimations().forEach(a=>a.cancel());el.hidden=true;el.style.opacity='1';el.style.transition='none';
+   el.getAnimations().forEach(a=>a.cancel());el.hidden=true;el.style.zIndex='';el.style.opacity='1';el.style.transition='none';
   }
   from=previous;page=n;entry=opening;
   if(n===1&&previous!==0)entry=previous===2?.22:0;
@@ -98,11 +103,8 @@ export function flatGallery(host){
  function exitPage(){if(page>=3&&page<=7&&!reduced)still.animate([{transform:still.style.transform},{transform:still.style.transform+' translateY(-65vh) rotateY(75deg)'}],{duration:460,fill:'forwards'})}
  function photo(n,url){photos[n]=url;let im=cards[n-1].querySelector('.baked-photo');if(!im){im=new Image();im.className='baked-photo';cards[n-1].append(im)}im.src=url;showStill()}
  function cameraFeed(video){live.hidden=!video;live.srcObject=video?.srcObject||null;if(video){overlay.hidden=true;live.play().catch(()=>{})}else live.pause()}
- let orbPhoto=null;
  function printPhoto(url){
   overlay.hidden=!url;if(url){overlay.src=url;live.hidden=true}
-  if(orbPhoto===url)return;orbPhoto=url;orb.firstElementChild.src='art/prism.webp';
-  if(url)resultOrb(url).then(src=>{if(orbPhoto===url)orb.firstElementChild.src=src}).catch(()=>{});
  }
  function aim(x,y,direct=false){if(reduced&&!direct)return;xTilt=x;yTilt=y;arrange()}
  window.addEventListener('resize',arrange);

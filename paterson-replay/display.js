@@ -1,7 +1,7 @@
 import {tiltAngle} from './tilt.js?v=7.8';
-import {openingMs,openingPose,insertionPose} from './opening.js';
+import {openingMs,openingPose,insertionPose,driveLayout} from './opening.js?v=7.9';
 import * as T from './vendor/three.module.js';
-import {makeDisplay} from './objects.js?v=7.6';
+import {makeDisplay} from './objects.js?v=7.9';
 
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
@@ -19,8 +19,8 @@ export function gallery(host){
  renderer.setPixelRatio(Math.min(1.75,devicePixelRatio||1));renderer.setClearColor(0,0);renderer.outputColorSpace=T.SRGBColorSpace;host.prepend(renderer.domElement);
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(29,1,1,20000);
  const art=makeDisplay(renderer);art.lights(scene);
- const {jewel,pages,stacked}=art,card=stacked[5],disc=jewel.disc;
- const orb=art.createMemoryBall?.(true)||new T.Group();scene.add(jewel.object,disc,...pages,...stacked,orb);
+ const {jewel,pages,stacked,drive}=art,card=stacked[5],disc=jewel.disc;
+ const orb=art.createMemoryBall?.(true)||new T.Group();scene.add(jewel.object,disc,...pages,...stacked,orb,drive.back,drive.front);
  const bounds=pages.map(obj=>{
   obj.updateMatrixWorld(true);
   const box=new T.Box3();
@@ -32,7 +32,7 @@ export function gallery(host){
   const paper=new T.Box3().setFromObject(obj.children[0],true);
   return {center:box.getCenter(new T.Vector3()),size:box.getSize(new T.Vector3()),paperWidth:paper.max.x-paper.min.x};
  });
- const all=[jewel.object,disc,...pages,...stacked,orb];
+ const all=[jewel.object,disc,...pages,...stacked,orb,drive.back,drive.front];
  let page=-1,source=-1,start=0,leaving=0,lastDraw=0,aimX=0,aimY=0,tx=0,ty=0;
  let origins=new Map(),w=1,h=1,zone;
  let directTilt=false;
@@ -111,7 +111,13 @@ export function gallery(host){
     const a=origins.get(disc)||hovering;
     const {align,hand,motor}=insertionPose(rewind);
     const k=1-a.pos.z/camera.position.z;
-    const centerY=mix(mix(a.pos.y/k,-h/2,hand),-h/2-size*1.43,motor);
+    const {unit,slotY}=driveLayout(w,h),slot=h/2-slotY;
+    const lift=reduced?1:ease(age/520);
+    const deckY=slot-(1-lift)*unit*1.8;
+    const driveDepth=a.pos.z;
+    show(drive.back,framed(0,deckY,driveDepth-unit*.45,unit),1);
+    show(drive.front,framed(0,deckY,driveDepth+unit*.36,unit),1);
+    const centerY=mix(mix(a.pos.y/k,slot,hand),slot-(a.s/k)*1.48,motor);
     const target=framed(0,centerY,a.pos.z,a.s/k);
     disc.visible=true;place(disc,target);
     disc.quaternion.slerpQuaternions(a.q,target.q,align);
@@ -139,6 +145,13 @@ export function gallery(host){
     else{const a=origins.get(m)||to;show(m,pose(a.pos.x-w*.6,a.pos.y+h*.65,a.pos.z,a.s*.68,-.3,-1.35,-.25),enter,a)}
    });
   }
+  if(source===2&&page!==2&&!reduced&&age<580){
+   for(const part of [drive.front,drive.back]){
+    const startPose=origins.get(part);if(!startPose)continue;
+    const {pos,s}=startPose;
+    show(part,pose(pos.x,pos.y-h*.42,pos.z,s),ease(age/580));
+   }
+  }
   if(page===10||page===11||page===13){
    let to;
    if(page===10){const s=Math.min(zw*.72/1.77,zh*.89/2.17);to=framed(x,y+bob,100,s,-.09+pitch,.12+yaw,-.105)}
@@ -157,7 +170,7 @@ export function gallery(host){
   if(age<950&&!reduced&&!(page===0&&source===13)){
    const t=ease(age/950),direction=page>=source?1:-1;
    for(const [m,a] of origins){
-    if((page===10&&source===9&&stacked.slice(0,5).includes(m))||m.visible||page<=2&&(m===jewel.object||m===disc)||source===2&&m===disc)continue;
+    if(m===drive.front||m===drive.back||(page===10&&source===9&&stacked.slice(0,5).includes(m))||m.visible||page<=2&&(m===jewel.object||m===disc)||source===2&&m===disc)continue;
     const exitPose=pose(a.pos.x-direction*w*.27,a.pos.y+direction*h*1.35,a.pos.z-65,a.s*.78,-.14,direction*1.4,-.20*direction);
     m.visible=true;place(m,exitPose,a,t);
    }
@@ -174,7 +187,6 @@ export function gallery(host){
  };
  let feed=null,feedStart=0,frameToken=0,photoKey='';
  function setFeed(map){
-  orb.userData.setMemory(map&&!map.isVideoTexture?map:null);
   const old=feed;feed=map;livePlane.material.map=map||barePrint;
   livePlane.material.needsUpdate=true;feedBlend.value=map?0:1;feedStart=performance.now();old?.dispose();
  }

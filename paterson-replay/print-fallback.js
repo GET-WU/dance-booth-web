@@ -44,12 +44,6 @@ function insetAt(g,picture,x,y,r){
  g.save();g.globalCompositeOperation='multiply';g.globalAlpha=.30;
  g.drawImage(memoryInset(picture),x-r,y-r,2*r,2*r);g.restore();
 }
-export async function resultOrb(url){
- const [base,pic]=await Promise.all([image('art/prism.webp'),image(url)]);
- const canvas=document.createElement('canvas');canvas.width=base.naturalWidth;canvas.height=base.naturalHeight;
- const g=canvas.getContext('2d');g.drawImage(base,0,0);insetAt(g,pic,canvas.width*.5,canvas.height*.5,canvas.width*.2994);
- return canvas.toDataURL('image/webp',.96);
-}
 export async function compositePrints(page,photos){
  layouts??=fetch('./art/photo-layout.json').then(r=>r.json());
  const cards=(await layouts)[page]||[];

@@ -157,9 +157,10 @@ function mould(p,w,h,d,r,edge,material,z,x=0,y=0,railWidth=0){
  geo.translate(0,0,-d*.5+edge);
  return mesh(p,geo,material,x,y,z);
 }
+// Roughness mask adapted from ambientCG Scratches005 (CC0).
 let caseWear;
 function glassStock(){
- caseWear??=new T.TextureLoader().load(new URL('./art/case-wear.png',import.meta.url).href);
+ caseWear??=new T.TextureLoader().load(new URL('./art/acrylic-scuffs.webp',import.meta.url).href);
  const mat=new T.MeshPhysicalMaterial({color:'#f1d9e7',roughness:.23,metalness:0,clearcoat:.42,
    clearcoatRoughness:.078,transparent:true,opacity:.12,depthWrite:false,envMapIntensity:.28});
  // Approximate finite studio strip lights in the reflection. The point on the acrylic matters:
@@ -181,7 +182,7 @@ function glassStock(){
      vec2 windowUV=vec2(dot(p,vec2(.82,.39))+dot(ray.xy,vec2(2.5,.98))-.82,
                         dot(p,vec2(-.39,.82))+dot(ray.xy,vec2(-.8,1.4)));
      float keyStrip=exp(-1.8*windowUV.x*windowUV.x-.22*windowUV.y*windowUV.y);
-     float scuff=smoothstep(.012,.63,wear)*(.40+.60*keyStrip);
+     float scuff=smoothstep(.030,.52,wear)*(.15+.85*keyStrip);
      outgoingLight=mix(outgoingLight,vec3(1.,.91,.93),.78*keyStrip)+scuff*.91;
      diffuseColor.a=clamp(.040+.39*keyStrip+.79*scuff,.03,.88);
      #include <opaque_fragment>`);
@@ -285,6 +286,32 @@ function carousel(){
  const h=horse(g,['#f9e3cb','#e7c9b2','#edd6aa','#eee3d2','#efb9af'][i]);h.position.set(x,-.12+.13*Math.cos(a),z);h.rotation.y=-a-PI/2}
  return g;
 }
+// The slot lies at local y=0. Its two lips straddle the moving disc in depth.
+function slotDrive(){
+ const back=new T.Group(),front=new T.Group();
+ const shell=new T.MeshPhysicalMaterial({color:'#87788c',metalness:.63,roughness:.31,clearcoat:.55});
+ const chrome=surface('#e6ccde',.21,.77),felt=surface('#201726',.87,.02);
+ mould(back,4.38,.56,.10,.16,.025,shell,-.06,0,-.11);
+ mould(back,3.77,.17,.04,.075,.009,felt,.012,0,.038);
+ mould(front,4.38,1.96,.14,.14,.021,shell,.045,0,-.98);
+ mould(front,4.25,1.88,.06,.10,.012,chrome,.136,0,-1.00);
+ const panel=texture(900,350,(g,w,h)=>{
+  const metal=g.createLinearGradient(0,0,w,h*.5);
+  ['#bcaebe','#eee3e9','#a59aae','#ded6dc'].forEach((c,i)=>metal.addColorStop(i/3,c));
+  g.fillStyle=metal;g.fillRect(0,0,w,h);
+  for(let y=0;y<h;y+=2){g.fillStyle=y%6?'#5238550b':'#ffffff22';g.fillRect(0,y,w,1)}
+  type(g,'PATERSON',35,82,36,'#312239',900);type(g,'COMPACT DISC PLAYER',36,109,14,'#4e4154',700);
+  g.fillStyle='#302635';g.fillRect(341,42,204,68);type(g,'▶   DISC  /  01',359,86,21,'#dafe83',700,'monospace');
+  for(let i=0;i<8;i++){g.fillStyle='#514454';g.fillRect(612+i*10,63,4,42)}
+ });
+ tile(front,4.18,1.68,panel,0,-.98,.17);
+ mould(front,3.69,.033,.02,.012,.003,chrome,.171,0,-.023);
+ const button=surface('#635466',.29,.62);
+ const eject=tube(front,.185,.185,.07,chrome,1.64,-.55,.192);eject.rotation.x=PI/2;
+ const cap=tube(front,.145,.145,.032,button,1.64,-.55,.234);cap.rotation.x=PI/2;
+ mesh(front,new T.CircleGeometry(.066,3),new T.MeshBasicMaterial({color:'#fae8f4'}),1.64,-.548,.253);
+ return {back,front};
+}
 function wing(){
  // One softly folded sweep: plump drumette, flatter double-boned middle, bent wingtip.
  const sections=[
@@ -298,7 +325,7 @@ function wing(){
  const curve=new T.CatmullRomCurve3(sections.map(([x,y])=>new T.Vector3(x,y,0)));
  const radii=new T.CatmullRomCurve3(sections.map((v,i)=>new T.Vector3(v[2],v[3],i)));
  const points=[],colors=[],indices=[],rings=105,sides=64;
- const skin=new T.Color('#eaa65e'),glaze=new T.Color('#bc663c'),toast=new T.Color('#9d532f');
+ const skin=new T.Color('#e79838'),glaze=new T.Color('#ac4d1c'),toast=new T.Color('#733319');
  for(let i=0;i<=rings;i++){
   const t=i/rings,c=curve.getPoint(t),d=curve.getTangent(t),r=radii.getPoint(t);
   for(let j=0;j<sides;j++){
@@ -310,7 +337,7 @@ function wing(){
    points.push(x,y,z+(.005*ripple+.012*blister*blister)*Math.sin(a));
    const color=skin.clone().lerp(glaze,.28+.26*(1-Math.sin(a)));
    const roasting=.5+.5*Math.sin(7*x-3*y+1.7*Math.sin(11*y+5*z));
-   color.lerp(toast,.28*roasting*roasting+.10*blister);
+   color.lerp(toast,.45*roasting*roasting+.12*blister);
    color.offsetHSL(0,0,.011*ripple);
    // Broken contact marks over the shallower folds of the skin.
    for(const offset of [-.70,.015,.19]){
@@ -328,7 +355,25 @@ function wing(){
  geom.setAttribute('position',new T.Float32BufferAttribute(points,3));
  geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));geom.setIndex(indices);geom.computeVertexNormals();
  const g=new T.Group();
- mesh(g,geom,new T.MeshPhysicalMaterial({vertexColors:true,roughness:.40,metalness:0,clearcoat:.46,clearcoatRoughness:.27}));
+ mesh(g,geom,new T.MeshPhysicalMaterial({vertexColors:true,roughness:.38,metalness:0,clearcoat:.56,clearcoatRoughness:.23}));
+ const bamboo=surface('#dca961',.52,.02);
+ rod(g,[-1.61,.005,-.029],[1.19,.154,-.029],.031,bamboo);
+ const tip=tube(g,0,.031,.18,bamboo,1.28,.159,-.029,12);tip.rotation.z=-1.518;
+ // Scatter sesame on actual vertices of the curved skin. The normal defines each seed's seat.
+ const seeds=new T.InstancedMesh(new T.SphereGeometry(1,10,7),surface('#ffe7aa',.56,.012),38);
+ const seed=new T.Object3D(),axis=new T.Vector3(0,0,1),normal=new T.Vector3();
+ let state=1127;const random=()=>((state=(1664525*state+1013904223)>>>0)/4294967296);
+ for(let i=0;i<seeds.count;i++){
+  const ring=Math.floor(8+random()*64),side=Math.floor(5+random()*23),v=ring*sides+side;
+  seed.position.fromBufferAttribute(geom.attributes.position,v);
+  normal.fromBufferAttribute(geom.attributes.normal,v).normalize();
+  if(normal.z<0)normal.negate();
+  seed.position.addScaledVector(normal,.006);
+  seed.quaternion.setFromUnitVectors(axis,normal);seed.rotateZ(random()*PI);
+  const length=.025+random()*.014;seed.scale.set(length,length*.45,.009);
+  seed.updateMatrix();seeds.setMatrixAt(i,seed.matrix);
+ }
+ g.add(seeds);
  return g;
 }
 const fxClock={value:0};
@@ -373,18 +418,31 @@ function memoryBall(multicolour=false){
     vec3 body=mix(gold,mix(gold,opal,.9),colours);
     float inner=exp(-3.2*dot(nv.xy-vec2(-.20,.08),nv.xy-vec2(-.20,.08)))*face;
     vec3 light=mix(body,vec3(1.,.93,.64),inner*(.47+.22*mist));
-    // Fine, low-contrast flecks sit below the surface and only emerge in pools of light.
-    vec3 cell=n*24.;vec3 id=floor(cell);
-    vec3 seed=fract(sin(vec3(dot(id,vec3(12.1,71.7,31.4)),dot(id,vec3(54.3,17.1,62.7)),dot(id,vec3(83.2,49.7,15.1))))*4375.1);
-    float fleck=(1.-smoothstep(.08,.26,length(fract(cell)-(.23+.54*seed))))*smoothstep(.63,.90,seed.x);
-    light=mix(light,vec3(1.,.97,.77),fleck*.44);
-    // Two curved streams circulate in the body at different depths and speeds.
-    float phase=4.3*(n.y+.45*n.x)+1.5*sin(2.7*n.x+1.6*n.z-time*.26)-time*.64;
-    float crest=.5+.5*cos(phase);
-    float thread=pow(crest,19.)*(.44+.56*face);
-    float under=pow(.5+.5*cos(phase*.84+2.5+.8*sin(3.*n.z+time*.20)),10.);
-    vec3 gleam=mix(vec3(1.,.93,.48),mix(vec3(1.,.76,.93),vec3(.69,1.,.98),ribbon),colours);
-    light=mix(light,gleam,.54*thread+.20*under);
+    // Unequal, folded paths form luminous bands at three apparent depths.
+    float phase=5.6*n.y+2.8*n.x+1.9*sin(3.3*n.x-1.8*n.z-time*.30)-time*.63;
+    float innerPhase=7.4*n.z-3.6*n.y+1.5*sin(3.5*n.x+time*.23)+time*.41;
+    float outerPhase=9.6*n.y-2.7*n.x+2.6*sin(n.z*3.8+time*.18)-time*.37;
+    float thread=pow(.5+.5*cos(phase),14.),under=pow(.5+.5*cos(innerPhase),8.);
+    float filament=pow(.5+.5*cos(outerPhase),24.);
+    vec3 amber=vec3(.64,.17,.019),honey=vec3(1.,.86,.26);
+    vec3 opalescent=.49+.43*cos(innerPhase*.28+time*.16+vec3(.35,2.5,4.65));
+    light=mix(light,mix(amber,opalescent,colours),.38*(1.-thread)*(.4+.6*face));
+    vec3 stream=mix(honey,mix(vec3(.39,1.,.91),vec3(1.,.55,.87),ribbon),colours);
+    light=mix(light,stream,.57*thread+.18*under);
+    light+=vec3(.22,.16,.076)*(filament+.58*under);
+    // Two drifting layers of angular gold dust. Normalized sphere coordinates keep
+    // each grain attached to the orb as the viewer tilts it.
+    for(int layer=0;layer<2;layer++){
+     float k=float(layer);
+     vec3 grid=n*(13.+k*8.)+vec3(time*.072,-time*.045,k*3.);
+     vec3 id=floor(grid);
+     vec3 seed=fract(sin(vec3(dot(id,vec3(12.1,71.7,31.4)),dot(id,vec3(54.3,17.1,62.7)),dot(id,vec3(83.2,49.7,15.1))))*4375.1);
+     vec3 delta=abs(fract(grid)-(.25+.50*seed));
+     float dust=(1.-smoothstep(.09,.34,length(delta*vec3(.86,1.14,.90))))*smoothstep(.28,.77,seed.y);
+     float twinkle=.40+.60*pow(.5+.5*sin(time*(1.0+seed.y)+seed.z*31.),3.);
+     light=mix(light,vec3(1.,.94,.60),dust*twinkle*.93);
+     light+=vec3(.66,.38,.08)*dust*twinkle;
+    }
     if(hasMemory>.5){
      vec2 at=.5+(.44*nv.xy+.04*n.xy)*crop;
      float luma=dot(texture2D(memory,at).rgb,vec3(.2126,.7152,.0722));
@@ -435,7 +493,7 @@ export function makeDisplay(renderer){
    shade.addColorStop(0,'#d5d3d0');shade.addColorStop(.52,'#eae7e2');shade.addColorStop(1,'#d8d5d3');
    ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
  });
- const markerAtlas=new T.TextureLoader().load(new URL('./art/marker-ink.webp',import.meta.url).href);
+ const markerAtlas=new T.TextureLoader().load(new URL('./art/track-lettering.webp',import.meta.url).href);
  markerAtlas.colorSpace=T.SRGBColorSpace;markerAtlas.anisotropy=4;
  const stock=surface(paper,.92,.01);
  const pearl=new T.MeshPhysicalMaterial({color:'#fffdfa',roughness:.25,metalness:.06,
@@ -528,8 +586,8 @@ export function makeDisplay(renderer){
    // Keep each cluster on two distinct depth planes. The full wing sits over the lower paper margin.
    const layouts={
      2:{photo:[.14,-.11,.93,.215,1.52],prop:[-.88,1.64,-.70,.13,.23,-.10,.86]},
-     3:{photo:[-.14,.065,.88,-.20,1.55],prop:[1.03,-1.03,2.13,.12,-.24,.06,.66]},
-     4:{photo:[-.095,.12,.09,.17,1.50],prop:[.91,-.93,1.11,.21,-.18,-.16,.86]},
+     3:{photo:[-.14,.065,.88,-.20,1.55],prop:[1.13,-.40,2.13,.12,-.24,.06,.66]},
+     4:{photo:[-.095,.12,.09,.17,1.50],prop:[.77,-.30,1.11,.21,-.18,-.46,.86]},
      5:{photo:[-.08,-.07,.92,-.20,1.55],prop:[1.20,1.12,1.94,.17,.19,.18,.77]}
    };
    const a=layouts[n].photo,b=layouts[n].prop;
@@ -539,5 +597,5 @@ export function makeDisplay(renderer){
  }
  const pages=Array.from({length:5},(_,i)=>composition(i+1)),stack=new T.Group();
  const stacked=Array.from({length:6},(_,i)=>{const m=print(i+1);stack.add(m);return m});
- const blank=print(6);return {jewel,pages,stack,stacked,blank,lightPaper,createMemoryBall:memoryBall,setTime:seconds=>{fxClock.value=seconds},lights:scene=>studioLights(scene,environment.texture)};
+ return {jewel,pages,stack,stacked,drive:slotDrive(),lightPaper,createMemoryBall:memoryBall,setTime:seconds=>{fxClock.value=seconds},lights:scene=>studioLights(scene,environment.texture)};
 }

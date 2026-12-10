@@ -14,7 +14,12 @@ export function openingPose(phase){
  };
 }
 
-// Ease down until the spindle reaches the lower screen edge, then engage the drive.
+// Pixel coordinates, shared by the perspective scene and its baked counterpart.
+export function driveLayout(width,height){
+ const unit=Math.min(width*.96/4.38,height*.27,135);
+ return {unit,slotY:height-Math.min(height*.19,unit*1.42)};
+}
+// Ease down to the slot, pause with half of the disc visible, then engage the drive.
 export function insertionPose(ms){
  return {align:ramp(ms,0,360),hand:ramp(ms,0,1120),motor:ramp(ms,1380,1910)};
 }

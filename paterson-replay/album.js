@@ -1,5 +1,5 @@
 import {mountTilt} from './tilt.js?v=7.8';
-import {openingMs} from './opening.js';
+import {openingMs} from './opening.js?v=7.9';
 import {mountFlowField} from './flow-field.js?v=7.6';
 import {holdCopy,revealCopy,moveSurface,dedicationPoint} from './scene-copy.js';
 import {story} from './story-data.js';
@@ -55,7 +55,14 @@ let openingNext=false,dateStart=null,dateFade=null;
 let finaleUrl='',takeHistory=[],shareFile=null,shareVersion=0,memoryModule,storageNotice='',captureTask=null;
 const memories=()=>memoryModule ||= import('./memories.js?v=7.7');
 document.body.classList.toggle('guest',!!guest);
-if(!guest)memories().then(m=>m.listTakes()).then(rows=>{takeHistory=rows;if(!latest)latest=rows[0]||null;if(location.hash.startsWith('#/gallery'))restoreLibrary()}).catch(()=>{});
+let historyLoad;
+function loadHistory(){
+ if(!historyLoad)historyLoad=memories().then(m=>m.listTakes()).then(rows=>{
+  const known=new Set(takeHistory.map(t=>t.id));takeHistory.push(...rows.filter(t=>!known.has(t.id)));
+  latest??=takeHistory[0]||null;
+ }).catch(()=>{historyLoad=null});
+ return historyLoad;
+}
 const accents=['999+','磁帶基','啊姨死爹嚕喲～','22 隻雞翼唔使囉。','金色記憶球','交畀你。'];
 function para(text){
  const el=document.createElement('p');
@@ -85,7 +92,7 @@ function renderStill(n){const img=$('fallback');if(controller||n===0||n===8||n>1
  img.hidden=false;img.src='art/still-'+n+'.webp';img.alt=(pages[n]?.title||'取景框')+' · 三維模型';
  const stamp=epoch;
  if(Object.keys(photos).length && (n>=3&&n<=7||n===9)){
-   import('./print-fallback.js').then(m=>m.compositePrints(n,{...photos})).then(url=>{
+   import('./print-fallback.js?v=7.9').then(m=>m.compositePrints(n,{...photos})).then(url=>{
      if(!controller && stamp===epoch)img.src=url;
    }).catch(()=>{});
  }
@@ -134,6 +141,7 @@ function setPage(n,from=-1){
  if(n===2){dateStart=null;$('dateReel').style.visibility='hidden';dateAt(0)}
  $('leaveRetake').hidden=n!==11||mode!=='retake';
  if(n===11){$('retry').hidden=true;$('shutter').hidden=true;$('cameraStatus').textContent=''}
+ if(n===10&&!guest)loadHistory();
  if(n===10&&!guest&&mode==='first')memories().then(m=>{if(page===10&&mode==='first')m.prepareClip(clip,finaleUrl||'encore.mp4')});
  const item=pages[n];
  if(item){heading(item,n);$('meta').textContent=item.meta;$('lines').replaceChildren(...item.lines.map(para));$('media').replaceChildren();
@@ -294,7 +302,7 @@ function restoreLibrary(){
 }
 $('showGallery').onclick=()=>{libraryScroll=0;pushLibrary(null)};
 $('closeGallery').onclick=libraryBack;$('closeViewer').onclick=libraryBack;
-window.addEventListener('popstate',restoreLibrary);
+window.addEventListener('popstate',()=>{if(!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);else restoreLibrary()});
 let touch=null,lastSwipe=-Infinity;
 $('player').addEventListener('touchstart',e=>{if(e.touches.length!==1||e.target.closest('button,video,label,dialog')){touch=null;return}touch={x:e.touches[0].clientX,y:e.touches[0].clientY,scroll:window.scrollY}}, {passive:true});
 $('player').addEventListener('touchend',e=>{if(!touch)return;const dx=e.changedTouches[0].clientX-touch.x,dy=e.changedTouches[0].clientY-touch.y;
@@ -359,7 +367,7 @@ function tick(now){
 }
 const query=new URLSearchParams(location.search);
 const start=guest?0:query.get('scene')==='memory'?9:query.get('scene')==='06'?10:0;
-setPage(start);mountFlowField();requestAnimationFrame(tick);
-try{const {gallery}=await import('./display.js?v=7.8');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
-catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=7.8');
+setPage(start);if(!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);mountFlowField();requestAnimationFrame(tick);
+try{const {gallery}=await import('./display.js?v=7.9');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
+catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=7.9');
  controller=flatGallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));$('fallback').hidden=true}

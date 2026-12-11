@@ -577,7 +577,7 @@ export function makeDisplay(renderer){
    // The stock, raised border and recessed emulsion remain separate meshes.
    const finish=n===6?pearl:stock;
    // Cut a real aperture in the stock. No paper face sits behind the emulsion.
-   const frame=new T.Shape();frame.moveTo(-.885,-1.085);frame.lineTo(.885,-1.085);frame.lineTo(.885,1.085);frame.lineTo(-.885,1.085);frame.closePath();
+   const frame=outline(1.77,2.17,.040);
    const hole=new T.Path();hole.moveTo(-.79,-.605);hole.lineTo(-.79,.945);hole.lineTo(.79,.945);hole.lineTo(.79,-.605);hole.closePath();frame.holes.push(hole);
    const sheet=new T.ExtrudeGeometry(frame,{depth:.036,bevelEnabled:false});sheet.translate(0,0,-.018);
    const vertex=sheet.attributes.position,coords=[];
@@ -599,7 +599,7 @@ export function makeDisplay(renderer){
       float sheen=exp(-34.*(pane-.14)*(pane-.14))+.24*exp(-170.*(pane-.39)*(pane-.39));
       outgoingLight=mix(diffuseColor.rgb,outgoingLight,.19)+vec3(.12,.14,.16)*sheen;
       float scuff=smoothstep(.030,.52,texture2D(filmWear,filmUv).r);
-      outgoingLight+=vec3(.91,.88,.89)*scuff*(.12+.55*sheen);
+      outgoingLight+=vec3(.91,.88,.89)*scuff*(.145+.65*sheen);
       #include <opaque_fragment>`);
    };
    const img=mesh(g,new T.PlaneGeometry(1.58,1.55),coat,0,.17,.015);

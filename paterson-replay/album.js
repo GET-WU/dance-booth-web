@@ -1,22 +1,22 @@
 import {mountTilt} from './tilt.js?v=7.8';
-import {openingMs,artworkURL} from './opening.js?v=8.1';
-import {mountFlowField} from './flow-field.js?v=7.6';
-import {holdCopy,revealCopy,moveSurface,dedicationPoint} from './scene-copy.js?v=8.0';
-import {story} from './story-data.js?v=8.1';
+import {openingMs,artworkURL} from './opening.js?v=8.2';
+import {mountFlowField} from './flow-field.js?v=8.2';
+import {holdCopy,revealCopy,moveSurface,dedicationPoint} from './scene-copy.js?v=8.2';
+import {story} from './story-data.js?v=8.2';
 
 const $=id=>document.getElementById(id),drawer=$('drawer'),stage=$('stage'),copy=$('copy');
 const audio=$('song'),cam=$('camera'),clip=$('encore');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pages=[
  {title:'',meta:'',lines:[]},
- {title:'百德新街二周目',meta:'製作人 GET　／　發行商 GEE',lines:[story.sleeveNote.join('')]},
+ {title:'百德新街二周目',meta:'製作人 GET　／　發行商 GEE',lines:[story.sleeveNote]},
  {title:'',meta:'',lines:[]},
  ...story.tracks.map(t=>({title:t.title,meta:'TRACK 0'+t.track+'　／　'+t.date,lines:t.lines,song:t.song})),
  {title:'其實我知今晚會抽到你。',meta:'12.19　／　第二屆群聚',lines:story.tribute},
  {title:'猿糞真係好神奇',meta:'12.19　／　第二屆群聚',lines:story.memory},
  {title:'',meta:'',lines:story.finale}
 ];
-$('albumNote').textContent=story.sleeveNote.join('');
+$('albumNote').textContent=story.sleeveNote;
 const guest=window.PATERSON_SHARED||null;
 const photos={...guest?.photos},songs={...guest?.songs};
 const dateLabels=[];
@@ -93,7 +93,7 @@ function renderStill(n){const img=$('fallback');if(controller||n===0||n===8||n>1
  img.hidden=false;img.src=artworkURL('art/still-'+n+'.webp');img.alt=(pages[n]?.title||'取景框')+' · 三維模型';
  const stamp=epoch;
  if(Object.keys(photos).length && (n>=3&&n<=7||n===9)){
-   import('./print-fallback.js?v=8.1').then(m=>m.compositePrints(n,{...photos})).then(url=>{
+   import('./print-fallback.js?v=8.2').then(m=>m.compositePrints(n,{...photos})).then(url=>{
      if(!controller && stamp===epoch)img.src=url;
    }).catch(()=>{});
  }
@@ -102,7 +102,7 @@ function prepareShare(){
  if(guest||!latest)return;
  if(shareFile&&shareFile.memoryId===latest.id)return;
  const revision=++shareVersion;shareFile=null;$('share').disabled=true;
- import('./share-replay.js?v=8.1').then(m=>m.shareReplay({photo:latest.photo,photos,songs})).then(file=>{
+ import('./share-replay.js?v=8.2').then(m=>m.shareReplay({photo:latest.photo,photos,songs})).then(file=>{
    if(revision===shareVersion){shareFile=file;shareFile.memoryId=latest.id;$('share').disabled=false}
  }).catch(()=>{if(revision===shareVersion){$('share').disabled=false;$('resultStatus').textContent='未能準備重溫檔，撳分享可再試。'}});
 }
@@ -126,12 +126,11 @@ function setPage(n,from=-1){
  if(n!==11)stopCamera();stopAudio();
  page=n;document.body.dataset.page=n;
  document.body.classList.toggle('camera-mode',n>=11);document.body.classList.toggle('hero',n<3);document.body.classList.toggle('text-only',n===8);
- document.body.classList.remove('out','enter');void copy.offsetWidth;document.body.classList.add('enter');
  $('player').hidden=n>=14;$('collection').hidden=n!==14;$('historyViewer').hidden=n!==15;
  $('viewfinder').hidden=n!==11;$('ending').hidden=n!==12;$('result').hidden=n!==13;
  $('dateReel').hidden=n!==2&&!fadingDate;
  if(fadingDate){
-  dateFade=$('dateReel').animate([{opacity:1},{opacity:0}],{duration:340,fill:'forwards'});
+  dateFade=$('dateReel').animate([{opacity:1},{opacity:0}],{duration:340,easing:'cubic-bezier(.68,0,.32,1)',fill:'forwards'});
   dateFade.finished.then(()=>{if(page!==2)$('dateReel').hidden=true},()=>{});
  }
  $('menu').hidden=n>=11;
@@ -356,7 +355,7 @@ function tick(now){
     const reel=$('dateReel');
     if(dateStart===null&&controller&&controller.discTop()>reel.getBoundingClientRect().bottom+2){
      dateStart=clock;reel.style.visibility='visible';
-     if(!reduced)reel.animate([{opacity:0},{opacity:1}],{duration:135});
+     if(!reduced)reel.animate([{opacity:0},{opacity:1}],{duration:135,easing:'ease-in-out'});
     }
     if(dateStart!==null){
      const t=Math.min(1,(clock-dateStart)/Math.max(220,2440-dateStart));
@@ -369,6 +368,6 @@ function tick(now){
 const query=new URLSearchParams(location.search);
 const start=guest?0:query.get('scene')==='memory'?9:query.get('scene')==='06'?10:0;
 setPage(start);if(!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);mountFlowField();requestAnimationFrame(tick);
-try{const {gallery}=await import('./display.js?v=8.1');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
-catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=8.1');
+try{const {gallery}=await import('./display.js?v=8.2');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
+catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=8.2');
  controller=flatGallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));$('fallback').hidden=true}

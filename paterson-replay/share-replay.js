@@ -155,7 +155,9 @@ export async function shareReplay({photo, photos, songs}) {
     collect(entry),
     ...styleLinks.map(async link => {
       const style = doc.createElement('style');
-      style.textContent = await stylesheet(assetPath(link.getAttribute('href')));
+      const path=assetPath(link.getAttribute('href'));
+      style.textContent=await stylesheet(path);
+      if(path==='album.css')style.textContent+='\n/*\n'+await (await read('vendor/event-font-OFL.txt')).text()+'\n*/';
       link.replaceWith(style);
     })
   ]);

@@ -1,10 +1,12 @@
 import {tiltAngle} from './tilt.js?v=7.8';
-import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid} from './opening.js?v=8.1';
+import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,settledFloat} from './opening.js?v=8.2';
 import * as T from './vendor/three.module.js';
-import {makeDisplay} from './objects.js?v=8.1';
+import {makeDisplay} from './objects.js?v=8.2';
+
+import {highlightPass} from './highlight-pass.js?v=8.2';
 
 const clamp=x=>Math.max(0,Math.min(1,x));
-const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
+const ease=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10)};
 const mix=T.MathUtils.lerp;
 function pose(x,y,z,s,rx=0,ry=0,rz=0){
  return {pos:new T.Vector3(x,y,z),q:new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),s};
@@ -17,6 +19,7 @@ function place(m,target,origin,t=1){
 export function gallery(host){
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:true});
  renderer.setPixelRatio(Math.min(1.75,devicePixelRatio||1));renderer.setClearColor(0,0);renderer.outputColorSpace=T.SRGBColorSpace;host.prepend(renderer.domElement);
+ const draw=highlightPass(renderer);
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(29,1,1,20000);
  const art=makeDisplay(renderer);art.lights(scene);
  const {jewel,pages,stacked,drive}=art,card=stacked[5],disc=jewel.disc;
@@ -84,7 +87,6 @@ export function gallery(host){
   tx+=((reduced&&!directTilt?0:aimX)-tx)*.14;ty+=((reduced&&!directTilt?0:aimY)-ty)*.14;
   const yaw=tx*tiltAngle.yaw,pitch=ty*tiltAngle.pitch;
   art.setTime?.(reduced?0:now/1000);
-  const bob=reduced?0:Math.sin(now/1500)*3;
   const {width:zw,height:zh,x,y}=zone;
   function show(m,to,t=enter,init=null){m.visible=true;place(m,to,origins.get(m)||init,t)}
   if(page<=2){
@@ -96,7 +98,7 @@ export function gallery(host){
    jewel.hinge.rotation.y=-lid*2.69;
    const closedSize=Math.min(zw*.84/3.35,zh*.86/3.3);
    const openSize=Math.min(zw*.83/6.0,zh*.61/3.2);
-   const closed=pose(x,y+bob,0,closedSize,-.16+pitch,yaw+.17,.115);
+   const closed=pose(x,y,0,closedSize,-.16+pitch,yaw+.17,.115);
    const open=pose(x+openSize*1.36,y-zh*.13,0,openSize,-.34+pitch,-.04+yaw,.015);
    const size=Math.min(zw*.70/2.72,zh*.65/2.72);
    const hovering=framed(0,y+zh*.105,openSize*2.8,size,-8*Math.PI/180+pitch,yaw,-.025);
@@ -146,19 +148,20 @@ export function gallery(host){
    const rot=new T.Euler(-.075+pitch,yaw-(1-enter)*1.14+exit*1.32,pageRoll[i]);
    const c=b.center.clone().multiplyScalar(s).applyEuler(rot);
    m.visible=true;m.scale.setScalar(s);m.rotation.copy(rot);
-   m.position.set(x-c.x,y+bob-c.y-(1-enter)*h*.91+exit*h*.72,-c.z);
+   m.position.set(x-c.x,y-c.y-(1-enter)*h*.91+exit*h*.72,-c.z);
   }else if(page===9||page===10&&source===9&&age<900){
    const gather=page===9,size=Math.min(zw/6.65,zh/5.35);
    const groupRotation=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,0));
    stacked.slice(0,gather?6:5).forEach((m,i)=>{
     const [cx,cy,roll]=memoryGrid[i],scale=size*(i===0?.66:1);
     const offset=new T.Vector3(cx,cy,i*.24).multiplyScalar(size).applyQuaternion(groupRotation);
-    const to=pose(x+offset.x,y+offset.y+bob,offset.z,scale,0,0,roll);
+    const to=pose(x+offset.x,y+offset.y,offset.z,scale,0,0,roll);
     to.q.premultiply(groupRotation);
     if(gather){
-     const t=reduced?1:ease((age-i*32)/860);
+     const t=reduced?1:ease((age-i*gatherStagger)/gatherDuration);
      const anchor=i===5&&fanAnchor;
-     const initial=pose(anchor?fanAnchor.x-w/2:to.pos.x,anchor?h/2-fanAnchor.y:to.pos.y-size*.65,to.pos.z,to.s*(anchor?.02:.66));
+     const [dx,dy]=gatherOrigins[i];
+     const initial=pose(anchor?fanAnchor.x-w/2:to.pos.x+dx*w,anchor?h/2-fanAnchor.y:to.pos.y+dy*h,to.pos.z,to.s*(anchor?.02:.87));
      initial.q.copy(to.q);
      show(m,to,t,initial);
     }else{
@@ -177,7 +180,7 @@ export function gallery(host){
   }
   if(page===10||page===11||page===13){
    let to;
-   if(page===10){const s=Math.min(zw*.72/1.77,zh*.89/2.17);to=framed(x,y+bob,100,s,-.09+pitch,.12+yaw,-.105)}
+   if(page===10){const s=Math.min(zw*.72/1.77,zh*.89/2.17);to=framed(x,y,100,s,-.09+pitch,.12+yaw,-.105)}
    if(page===11){const s=Math.min(w*.91/1.77,h*.82/2.17);to=framed(0,8,110,s,0,0,0)}
    if(page===13){const s=Math.min(zw*.66/1.77,zh*.80/2.45);to=pose(x-s*.23,y+s*.12,0,s,-.32+pitch,.12+yaw,-.19);
     const b=to.s*.52;orb.visible=true;orb.scale.setScalar(b);orb.position.set(mix(w*.75,x+b*1.18,ease(age/1250)),y+s*.12-b*1.38,b*1.32);orb.rotation.set(.18,-(1-ease(age/1250))*4,.25)}
@@ -199,8 +202,10 @@ export function gallery(host){
    }
   }
   feedBlend.value=feed&&!reduced?ease((now-feedStart)/360):1;
+  const drift=reduced?0:settledFloat(page,age);
+  if(drift)for(const m of all)if(m.visible)m.position.y+=drift;
   art.lightPaper(orb.visible?orb:pages[4].visible?pages[4].children[1]:null,orb.visible);
-  renderer.render(scene,camera);
+  draw(scene,camera);
  }
  const livePlane=card.children.find(o=>o.userData.print===6);
  const barePrint=livePlane.material.map,feedBlend={value:1};

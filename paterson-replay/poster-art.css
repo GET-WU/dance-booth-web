@@ -34,5 +34,6 @@ body .inkfield::before, body .inkfield::after {content:none;display:none}
 body[data-page="15"]{--poster-highlight:#d9e7ff}
 body .inkfield .poster-flow{position:absolute;display:block;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
 
-body .inkfield::after{content:"";display:block;position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 48%,#100c1a08 57%,#130e1b83 90%)}
-@media(min-width:760px) and (min-aspect-ratio:1/1){body:not(.hero) .inkfield::after{background:linear-gradient(95deg,#120c1c66,transparent 63%)}}
+/* Tone the entire moving print so light type stays legible across its brightest folds. */
+body .inkfield{filter:brightness(.72) saturate(1.08);transition:filter 950ms cubic-bezier(.68,0,.32,1)}
+body:is([data-page="0"],[data-page="2"]) .inkfield{filter:brightness(.60) saturate(1.12)}

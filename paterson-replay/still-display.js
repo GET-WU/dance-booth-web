@@ -19,6 +19,13 @@ export function flatGallery(host){
  still.classList.add('baked-track');orb.classList.add('baked-orb');
  frame.classList.add('memory-print');
  const overlay=new Image();overlay.className='baked-photo';overlay.hidden=true;frame.append(overlay);
+ const film=document.createElement('canvas');film.className='baked-photo';film.hidden=true;frame.append(film);
+ function showFilm(source){
+  const size=Math.min(source.width,source.height);
+  film.width=film.height=size;
+  film.getContext('2d').drawImage(source,(source.width-size)/2,(source.height-size)*.22,size,size,0,0,size,size);
+  live.hidden=true;overlay.hidden=true;film.hidden=false;
+ }
  let rewind=0,opening=0,entry=0;
  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*x*(x*(x*6-15)+10)};
  const mix=(a,b,t)=>a+(b-a)*t;
@@ -75,13 +82,14 @@ export function flatGallery(host){
   if(page>=3&&photos[page-2])compositePrints(page,photos).then(src=>{if(stamp===generation)still.firstElementChild.src=src}).catch(()=>{});
  }
  function setPage(n,previous=-1){
+  film.hidden=true;
   const sharedFrame=(n===9||n===10||n===11||n===13)&&(previous===9||previous===10||previous===11||previous===13);
   const offset=host.style.getPropertyValue('--model-float')||'0px';
   const startPose=sharedFrame&&!frame.hidden?'translateY('+offset+') '+getComputedStyle(frame).transform:null;
   const startWidth=startPose?getComputedStyle(frame).width:null;
   for(const el of all){
    const keepCase=previous<=1&&n<=1||previous===1&&n===2&&el===disc;
-   if(previous>=0&&!reduced&&!el.hidden&&!keepCase&&!(el===frame&&sharedFrame)){
+   if(previous>=0&&previous!==12&&!reduced&&!el.hidden&&!keepCase&&!(el===frame&&sharedFrame)){
     const ghost=el.cloneNode(true),style=getComputedStyle(el);
     Object.assign(ghost.style,{transform:style.transform,width:style.width,opacity:style.opacity});
     ghost.style.translate="0 "+offset;ghost.inert=true;ghost.setAttribute('aria-hidden','true');host.append(ghost);
@@ -123,7 +131,8 @@ export function flatGallery(host){
   if(page===1)return opening>=1;
   if(page===0&&from===1)return opening<=0&&(reduced||performance.now()-time>=710);
   return reduced||performance.now()-time>=entranceDuration(page)
- },rewindTo(t){rewind=t},imageWindow(){return frame.querySelector('.baked-photo').getBoundingClientRect()},render(now){if(page<=2)arrange();if(!reduced)host.style.setProperty('--model-float',-settledFloat(page,now-time)+'px')},photo,aim,cameraFeed,printPhoto,developPhoto({opacity,brightness}){
-  overlay.style.opacity=String(opacity);overlay.style.filter=brightness===1?'':'brightness('+brightness+')';
+ },rewindTo(t){rewind=t},imageWindow(){return (film.hidden?overlay:film).getBoundingClientRect()},render(now){if(page<=2)arrange();if(!reduced)host.style.setProperty('--model-float',-settledFloat(page,now-time)+'px')},photo,aim,cameraFeed,printPhoto,showFilm,developPhoto({opacity,brightness}){
+  const image=film.hidden?overlay:film;
+  image.style.opacity=String(opacity);image.style.filter=brightness===1?'':'brightness('+brightness+')';
  }};
 }

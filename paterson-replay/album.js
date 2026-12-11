@@ -1,7 +1,7 @@
 import {burstConfetti} from './confetti.js?v=9.4';
 import {mountTilt} from './tilt.js?v=9.3';
 import {artworkURL} from './opening.js?v=9.0';
-import {mountFlowField} from './flow-field.js?v=8.5';
+import {mountFlowField} from './flow-field.js?v=9.5';
 import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt} from './scene-copy.js?v=9.4';
 import {story} from './story-data.js?v=9.4';
 
@@ -74,7 +74,7 @@ let finaleBurstPending=false;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let dateStart=null,dateFade=null;
 let finaleUrl='',takeHistory=[],shareFile=null,shareJob=null,memoryModule,captureTask=null;
-const memories=()=>memoryModule ||= import('./memories.js?v=9.4');
+const memories=()=>memoryModule ||= import('./memories.js?v=9.5');
 document.body.classList.toggle('guest',!!guest);
 let historyLoad;
 function loadHistory(){
@@ -179,7 +179,10 @@ function setPage(n,from=-1){
    updateShareButton();
  }
  if(n<=10 && (from>10||n===0))controller?.printPhoto(null);
- $('cameraCue').hidden=n!==10||mode!=='first';controller?.setPage(n,from);renderStill(n);window.scrollTo(0,0);
+ $('cameraCue').hidden=n!==10||mode!=='first';
+ // Capture keeps the camera pose of the existing Track 06 print.
+ if(n!==12)controller?.setPage(n,from);
+ renderStill(n);window.scrollTo(0,0);
  revealCopy(n===2?null:textAt(n));
 }
 function afterTextExit(action){
@@ -217,8 +220,8 @@ function clearReview(){
 }
 function reviewShot(m,frame,message=''){
  pendingShot={m,frame};
- const film=$('proofPhoto');film.width=frame.width;film.height=frame.height;
- film.getContext('2d').drawImage(frame,0,0);film.style.opacity='1';
+ controller.showFilm(frame);
+ controller.developPhoto({opacity:1,brightness:1});
  $('ending').classList.add('proof-active');$('proof').hidden=false;
  $('proofTitle').textContent='用呢張相？';if(message)showToast('compose-failed',message);
  $('shakeHint').textContent='';$('reviewActions').hidden=false;
@@ -232,7 +235,7 @@ $('useShot').onclick=()=>{
 async function processShot(m,frame){
  const stamp=epoch,source=finaleUrl||m.defaultClip;
  $('proofTitle').textContent='';
- const lab=m.developPrint(frame);proof=lab;
+ const lab=m.developPrint(frame,controller);proof=lab;
  const job=new AbortController();captureTask=job;
  $('playClip').hidden=true;
  let recipe;
@@ -466,7 +469,7 @@ function tick(now){
      dateAt(.58*t+.42*t*t*(3-2*t));
      if(t===1&&clock>=2650)navigate(3);
     }
-   }else if(page<14&&page!==12)controller?.render(now);
+   }else if(page<14&&(page!==12||$('ending').classList.contains('proof-active')))controller?.render(now);
   if(finaleBurstPending&&controller?.entryComplete()){
    finaleBurstPending=false;burstConfetti();
   }
@@ -477,6 +480,6 @@ const query=new URLSearchParams(location.search);
 const start=guest?0:query.get('scene')==='memory'?9:query.get('scene')==='06'?10:0;
 setPage(start);if(!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);mountFlowField();requestAnimationFrame(tick);
 await document.fonts.load('800 18px "Recap Latin"','TRACK 06').catch(()=>{});
-try{const {gallery}=await import('./display.js?v=9.4');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
-catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=9.4');
+try{const {gallery}=await import('./display.js?v=9.5');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
+catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=9.5');
  controller=flatGallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));$('fallback').hidden=true}

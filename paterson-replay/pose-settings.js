@@ -1,5 +1,5 @@
 // Positions use viewport width, rotations use degrees, and uniform size uses percent.
-const key='paterson-replay:pose:v2:9.8';
+const key='paterson-replay:pose:v2:9.9';
 export const neutral=[0,0,0,0,0,0,100];
 const released={
  0:{sleeve:[0,0,0,1,-2,0,100]},
@@ -7,9 +7,9 @@ const released={
  3:{sleeve:[0,0,0,1,22,0,100]},
  4:{print:[-11.5,-6,-22.5,-7,7,-1,100],prop:[20,-2,43.5,-20,-33,-17,100]},
  5:{print:[0,0,0,-4,9,6,100],prop:[0.5,-5,0,30,32,-26,110]},
- 6:{print:[15.5,4.5,0,-9,-20,-12,100],prop:[-27.5,-8,73.5,-16,52,-34,112]},
+ 6:{print:[15.5,4.5,0,-9,-20,-12,100],prop:[-30.5,-8,10,-16,52,-34,130]},
  7:{print:[0,5.5,0,0,7,19,100],prop:[6,-5,0,0,0,0,95]},
- 9:{track1:[2.5,-3.5,48,0,0,0,100]},
+ 9:{track1:[-3,1,0,0,0,0,116]},
  10:{print:[0,0,0,4,-13,1,100]},
  13:{orb:[0.5,-12.5,3,0,0,0,72],print:[6,-7,0,22,-12,12,100]}
 };

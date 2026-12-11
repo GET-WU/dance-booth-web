@@ -15,11 +15,17 @@ export function openingPose(phase){
 }
 
 // Pixel coordinates, shared by the perspective scene and its baked counterpart.
-export function driveLayout(width,height){
- const unit=Math.min(width*.96/4.38,height*.27,135);
+export function driveLayout(discWidth,height){
+ const unit=discWidth*1.055/3.77;
  return {unit,slotY:height-Math.min(height*.19,unit*1.42)};
 }
 // Ease down to the slot, pause with half of the disc visible, then engage the drive.
 export function insertionPose(ms){
  return {align:ramp(ms,0,360),hand:ramp(ms,0,1120),motor:ramp(ms,1380,1910)};
 }
+
+// Positions in one rigid local plane, read left to right in each row.
+export const memoryGrid=[
+ [-2.04,.94,.055],[0,1.32,-.045],[2.02,.73,-.075],
+ [-2.11,-1.31,-.055],[-.08,-.99,.045],[1.97,-1.55,-.035]
+];

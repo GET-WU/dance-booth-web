@@ -1,7 +1,7 @@
 import {tiltAngle} from './tilt.js?v=7.8';
-import {openingMs,openingPose,insertionPose,driveLayout} from './opening.js?v=7.9';
+import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid} from './opening.js?v=8.0';
 import * as T from './vendor/three.module.js';
-import {makeDisplay} from './objects.js?v=7.9';
+import {makeDisplay} from './objects.js?v=8.0';
 
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
@@ -21,7 +21,8 @@ export function gallery(host){
  const art=makeDisplay(renderer);art.lights(scene);
  const {jewel,pages,stacked,drive}=art,card=stacked[5],disc=jewel.disc;
  const orb=art.createMemoryBall?.(true)||new T.Group();scene.add(jewel.object,disc,...pages,...stacked,orb,drive.back,drive.front);
- const bounds=pages.map(obj=>{
+ const pageRoll=[-.055,-.03,.04,-.07,.055];
+ const bounds=pages.map((obj,i)=>{
   obj.updateMatrixWorld(true);
   const box=new T.Box3();
   obj.traverse(node=>{
@@ -29,8 +30,11 @@ export function gallery(host){
    node.geometry.computeBoundingBox();
    box.union(node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld));
   });
-  const paper=new T.Box3().setFromObject(obj.children[0],true);
-  return {center:box.getCenter(new T.Vector3()),size:box.getSize(new T.Vector3()),paperWidth:paper.max.x-paper.min.x};
+  const center=box.getCenter(new T.Vector3());
+  const paperFace=obj.children[0],euler=new T.Euler(-.075,0,pageRoll[i]);
+  const corners=[[-.5,.5],[.5,.5],[.5,-.5],[-.5,-.5]].map(([u,v])=>
+   paperFace.localToWorld(new T.Vector3(u*(i?1.77:2.79),v*(i?2.17:2.49),0)).sub(center).applyEuler(euler));
+  return {center,size:box.getSize(new T.Vector3()),corners,fit:1};
  });
  const all=[jewel.object,disc,...pages,...stacked,orb,drive.back,drive.front];
  let page=-1,source=-1,start=0,leaving=0,lastDraw=0,aimX=0,aimY=0,tx=0,ty=0;
@@ -46,6 +50,19 @@ export function gallery(host){
   camera.near=distance*.12;camera.far=distance*3;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
   const box=document.getElementById('stageWrap').getBoundingClientRect();
   zone={x:box.left+box.width/2-w/2,y:h/2-box.top-box.height/2,width:box.width,height:box.height};
+  // Match the apparent area of the paper itself, including its depth in each cluster.
+  // Solve at layout time so a turn of the phone never changes the scale.
+  for(const [i,b] of bounds.entries()){
+   const target=Math.min(zone.width*(i===0?.66:.61),zone.height*.76)**2;
+   let lo=0,hi=Math.min(zone.width*1.05/b.size.x,zone.height*.98/b.size.y);
+   for(let n=0;n<11;n++){
+    const scale=(lo+hi)/2;
+    const poly=b.corners.map(v=>{const k=distance/(distance-v.z*scale);return [(v.x*scale+zone.x)*k,(v.y*scale+zone.y)*k]});
+    const area=Math.abs(poly.reduce((sum,[x,y],j)=>{const q=poly[(j+1)%4];return sum+x*q[1]-y*q[0]},0))*.5;
+    if(area>target)hi=scale;else lo=scale;
+   }
+   b.fit=(lo+hi)/2;
+  }
  }
  const observer=new ResizeObserver(resize);observer.observe(host);observer.observe(document.getElementById('stageWrap'));resize();
  function framed(x,y,z,size,rx=0,ry=0,rz=0){
@@ -111,7 +128,7 @@ export function gallery(host){
     const a=origins.get(disc)||hovering;
     const {align,hand,motor}=insertionPose(rewind);
     const k=1-a.pos.z/camera.position.z;
-    const {unit,slotY}=driveLayout(w,h),slot=h/2-slotY;
+    const {unit,slotY}=driveLayout(2.744*a.s/k,h),slot=h/2-slotY;
     const lift=reduced?1:ease(age/520);
     const deckY=slot-(1-lift)*unit*1.8;
     const driveDepth=a.pos.z;
@@ -125,24 +142,30 @@ export function gallery(host){
    }
   }else if(page>=3&&page<=7){
    const i=page-3,m=pages[i],b=bounds[i];
-   // The speaker sits behind the print and swings outward under a strong turn.
-   const clearance=i===1?1-.09*ease((Math.abs(tx)-.36)/.64):1;
-   const s=clearance*Math.min(zw*(i===0?.94:.84)/b.paperWidth, Math.min(w*.95,zw*1.07)/b.size.x,zh*.98/b.size.y);
-   const rot=new T.Euler(-.075+pitch,yaw-(1-enter)*1.14+exit*1.32,[-.055,-.03,.04,-.07,.055][i]);
+   const s=b.fit;
+   const rot=new T.Euler(-.075+pitch,yaw-(1-enter)*1.14+exit*1.32,pageRoll[i]);
    const c=b.center.clone().multiplyScalar(s).applyEuler(rot);
    m.visible=true;m.scale.setScalar(s);m.rotation.copy(rot);
    m.position.set(x-c.x,y+bob-c.y-(1-enter)*h*.91+exit*h*.72,-c.z);
   }else if(page===9||page===10&&source===9&&age<900){
-   const gather=page===9;const size=Math.min(zw/5.42,zh/2.98);
+   const gather=page===9,size=Math.min(zw/6.65,zh/5.35);
+   const groupRotation=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,0));
    stacked.slice(0,gather?6:5).forEach((m,i)=>{
-    const d=i-2.5;const to=pose(x+d*.53*size,y+(.20-Math.abs(d)*.14)*size+bob,i*size*.17,size*(i===0?.73:.93),-.10+pitch,.06+yaw,-d*.14);
-    const fly=pose(x+Math.cos(i*1.15)*w*.9,y+Math.sin(i*1.15)*h*.8,0,to.s,-.16,1.15,-d*.35);
+    const [cx,cy,roll]=memoryGrid[i],scale=size*(i===0?.66:1);
+    const offset=new T.Vector3(cx,cy,i*.24).multiplyScalar(size).applyQuaternion(groupRotation);
+    const to=pose(x+offset.x,y+offset.y+bob,offset.z,scale,0,0,roll);
+    to.q.premultiply(groupRotation);
     if(gather){
-     const lead=i===5&&fanAnchor;
-     const initial=lead?pose(fanAnchor.x-w/2,h/2-fanAnchor.y,0,to.s*.015,0,-.8,.28):fly;
-     show(m,to,reduced?1:ease((age-(lead?35:i*50))/(lead?980:760)),initial);
+     const t=reduced?1:ease((age-i*32)/860);
+     const anchor=i===5&&fanAnchor;
+     const initial=pose(anchor?fanAnchor.x-w/2:to.pos.x,anchor?h/2-fanAnchor.y:to.pos.y-size*.65,to.pos.z,to.s*(anchor?.02:.66));
+     initial.q.copy(to.q);
+     show(m,to,t,initial);
+    }else{
+     const a=origins.get(m)||to;
+     const out=pose(a.pos.x-w*.55,a.pos.y+h*.72,a.pos.z,a.s*.68);out.q.copy(a.q);
+     show(m,out,enter,a);
     }
-    else{const a=origins.get(m)||to;show(m,pose(a.pos.x-w*.6,a.pos.y+h*.65,a.pos.z,a.s*.68,-.3,-1.35,-.25),enter,a)}
    });
   }
   if(source===2&&page!==2&&!reduced&&age<580){
@@ -156,8 +179,8 @@ export function gallery(host){
    let to;
    if(page===10){const s=Math.min(zw*.72/1.77,zh*.89/2.17);to=framed(x,y+bob,100,s,-.09+pitch,.12+yaw,-.105)}
    if(page===11){const s=Math.min(w*.91/1.77,h*.82/2.17);to=framed(0,8,110,s,0,0,0)}
-   if(page===13){const s=Math.min(w*.57/1.77,h*.47/2.17);to=pose(-s*.23,h*.085,0,s,-.32+pitch,.12+yaw,-.19);
-    const b=to.s*.52;orb.visible=true;orb.scale.setScalar(b);orb.position.set(mix(w*.75,b*1.18,ease(age/1250)),h*.085-b*1.38,b*1.32);orb.rotation.set(.18,-(1-ease(age/1250))*4,.25)}
+   if(page===13){const s=Math.min(zw*.66/1.77,zh*.80/2.45);to=pose(x-s*.23,y+s*.12,0,s,-.32+pitch,.12+yaw,-.19);
+    const b=to.s*.52;orb.visible=true;orb.scale.setScalar(b);orb.position.set(mix(w*.75,x+b*1.18,ease(age/1250)),y+s*.12-b*1.38,b*1.32);orb.rotation.set(.18,-(1-ease(age/1250))*4,.25)}
    // Match the small printed photo in the last frame of the square film.
    const filmSize=Math.min(w,h*(h<=480?.86:.80));
    const initial=page===13&&source===12
@@ -181,7 +204,9 @@ export function gallery(host){
  }
  const livePlane=card.children.find(o=>o.userData.print===6);
  const barePrint=livePlane.material.map,feedBlend={value:1};
+ const filmCoat=livePlane.material.onBeforeCompile;
  livePlane.material.onBeforeCompile=shader=>{
+  filmCoat(shader);
   shader.uniforms.feedBlend=feedBlend;shader.fragmentShader='uniform float feedBlend;\n'+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb=mix(vec3(.97),diffuseColor.rgb,feedBlend);');
  };

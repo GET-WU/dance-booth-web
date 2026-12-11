@@ -1,6 +1,6 @@
 import {tiltAngle} from './tilt.js?v=7.8';
-import {openingMs,openingPose,insertionPose,driveLayout} from './opening.js?v=7.9';
-import {compositePrints} from './print-fallback.js?v=7.9';
+import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid} from './opening.js?v=8.0';
+import {compositePrints} from './print-fallback.js?v=8.0';
 
 // These are transparent studio renders of the same meshes, used on devices without WebGL.
 const prints=['art/print-01.webp','art/print-02.webp','art/print-03.webp','art/print-04.webp','art/print-05.webp','art/print-06.webp'];
@@ -14,6 +14,7 @@ export function flatGallery(host){
  const still=group('art/still-0.webp'),tray=group('art/case-open.webp',714/368),disc=group('art/disc.webp'),orb=group('art/prism.webp');
  const back=group('art/drive-back.webp',2),front=group('art/drive-front.webp',2);
  for(let i=0;i<6;i++)cards.push(group(prints[i],i===0?714/634:582/714));
+ cards.slice(1).forEach(el=>el.classList.add('coated-print'));
  const frame=cards[5],live=document.createElement('video');live.playsInline=true;live.muted=true;live.className='baked-photo';live.hidden=true;frame.append(live);
  still.classList.add('baked-track');orb.classList.add('baked-orb');
  frame.classList.add('memory-print');
@@ -49,16 +50,24 @@ export function flatGallery(host){
   }
   if(page===2){
    const sz=Math.min(a.w*.7,a.h*.65),{align,hand,motor}=insertionPose(rewind);
-   const {unit,slotY}=driveLayout(w,h),lift=reduced?1:smooth((performance.now()-time)/520);
+   const {unit,slotY}=driveLayout(sz,h),lift=reduced?1:smooth((performance.now()-time)/520);
    const center=slotY+unit*(.945+1.8*(1-lift));
    put(back,w/2,center,4.5*unit);put(front,w/2,center,4.5*unit);
    back.style.zIndex=1;disc.style.zIndex=2;front.style.zIndex=3;
    put(disc,mix(a.x,w/2,align),mix(mix(a.y-a.h*.105,slotY,hand),slotY+sz*.55,motor),sz,-2*(1-align),yaw*(1-align),(8+pitch)*(1-align));
   }
-  if(page===9){const s=Math.min(a.w/5.42,a.h/3);cards.forEach((el,i)=>{const d=i-2.5;put(el,a.x+d*.53*s,a.y+Math.abs(d)*s*.14,s*(i===0?2.02:1.65),d*8,yaw,pitch)})}
+  if(page===9){
+   const unit=Math.min(a.w/6.65,a.h/5.35),rx=-pitch*Math.PI/180,ry=yaw*Math.PI/180;
+   cards.forEach((el,i)=>{
+    const [x,y,roll]=memoryGrid[i],depth=i*.24;
+    const dx=x*Math.cos(ry)+depth*Math.sin(ry),z=depth*Math.cos(ry)-x*Math.sin(ry);
+    const dy=y*Math.cos(rx)-z*Math.sin(rx);
+    put(el,a.x+dx*unit,a.y-dy*unit,unit*(i===0?1.84:1.77),-roll*180/Math.PI,yaw,pitch);
+   });
+  }
   if(page===10)put(frame,a.x,a.y,Math.min(a.w*.72,a.h*.72),6,yaw,pitch);
   if(page===11)put(frame,w/2,h/2,Math.min(w*.91,h*.67));
-  if(page===13){const s=Math.min(w*.57,h*.38);put(frame,w*.5-s*.11,h*.43,s,12,yaw,pitch);put(orb,w*.5+s*.36,h*.43+s*.40,s*.55)}
+  if(page===13){const s=Math.min(a.w*.66,a.h*.58);put(frame,a.x-s*.11,a.y,s,12,yaw,pitch);put(orb,a.x+s*.36,a.y+s*.40,s*.55)}
  }
  function showStill(){
   if(!(page<=1||page>=3&&page<=7))return;
@@ -106,7 +115,8 @@ export function flatGallery(host){
  function printPhoto(url){
   overlay.hidden=!url;if(url){overlay.src=url;live.hidden=true}
  }
- function aim(x,y,direct=false){if(reduced&&!direct)return;xTilt=x;yTilt=y;arrange()}
+ function aim(x,y,direct=false){if(reduced&&!direct)return;xTilt=x;yTilt=y;
+  host.style.setProperty('--film-glint',(50+x*34+y*10)+'%');arrange()}
  window.addEventListener('resize',arrange);
  return {setPage,exitPage,discTop:()=>disc.getBoundingClientRect().top,canInsert:()=>opening>=.999,rewindTo(t){rewind=t},imageWindow(){return frame.querySelector('.baked-photo').getBoundingClientRect()},render(){if(page<=2)arrange()},photo,aim,cameraFeed,printPhoto};
 }

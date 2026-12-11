@@ -1,20 +1,20 @@
 import {mountTilt} from './tilt.js?v=7.8';
-import {openingMs} from './opening.js?v=7.9';
+import {openingMs} from './opening.js?v=8.0';
 import {mountFlowField} from './flow-field.js?v=7.6';
-import {holdCopy,revealCopy,moveSurface,dedicationPoint} from './scene-copy.js';
-import {story} from './story-data.js';
+import {holdCopy,revealCopy,moveSurface,dedicationPoint} from './scene-copy.js?v=8.0';
+import {story} from './story-data.js?v=8.0';
 
 const $=id=>document.getElementById(id),drawer=$('drawer'),stage=$('stage'),copy=$('copy');
 const audio=$('song'),cam=$('camera'),clip=$('encore');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pages=[
- {title:'百德新街二周目',meta:'💽百德新街🎼　·　第二屆群聚　·　2026.12.19',lines:[]},
- {title:'百德新街二周目',meta:'製作人 GET　／　發行商 GEE',lines:['呢隻碟，由我入群嗰日播起。最後一軌，留咗畀你。']},
+ {title:'',meta:'',lines:[]},
+ {title:'百德新街二周目',meta:'製作人 GET　／　發行商 GEE',lines:['由第一首分享嘅歌，到澳門散場嗰晚。全碟六軌，收錄百德新街嘅相識片段。']},
  {title:'',meta:'',lines:[]},
  ...story.tracks.map(t=>({title:t.title,meta:'TRACK 0'+t.track+'　／　'+t.date,lines:t.lines,song:t.song})),
  {title:'其實我知今晚會抽到你。',meta:'12.19　／　第二屆群聚',lines:story.tribute},
  {title:'猿糞真係好神奇',meta:'12.19　／　第二屆群聚',lines:story.memory},
- {title:'炫彩記憶球',meta:'TRACK 06　／　12.19',lines:story.finale}
+ {title:'',meta:'',lines:story.finale}
 ];
 const guest=window.PATERSON_SHARED||null;
 const photos={...guest?.photos},songs={...guest?.songs};
@@ -76,7 +76,7 @@ function para(text){
 }
 function heading(item,n){
  const h=$('title');h.replaceChildren();
- const lead=({0:'百德新街',1:'百德新街',6:'18',7:'濕趴',9:'猿糞',10:'炫彩'})[n];
+ const lead=({1:'百德新街',6:'18',7:'濕趴',9:'猿糞'})[n];
  if(!lead){h.textContent=item.title;return}
  const span=document.createElement('span');span.textContent=lead;h.append(span,item.title.slice(lead.length));
 }
@@ -92,7 +92,7 @@ function renderStill(n){const img=$('fallback');if(controller||n===0||n===8||n>1
  img.hidden=false;img.src='art/still-'+n+'.webp';img.alt=(pages[n]?.title||'取景框')+' · 三維模型';
  const stamp=epoch;
  if(Object.keys(photos).length && (n>=3&&n<=7||n===9)){
-   import('./print-fallback.js?v=7.9').then(m=>m.compositePrints(n,{...photos})).then(url=>{
+   import('./print-fallback.js?v=8.0').then(m=>m.compositePrints(n,{...photos})).then(url=>{
      if(!controller && stamp===epoch)img.src=url;
    }).catch(()=>{});
  }
@@ -107,7 +107,7 @@ function prepareShare(){
 }
 function textAt(n){
  if(n===2)return $('dateReel');
- if(n>=0&&n<=10)return copy;
+ if(n>=0&&n<=10)return n===0?document.querySelector('.event-poster'):copy;
  if(n===12)return $('mixCanvas');
  if(n===13)return $('result');
  return null;
@@ -368,6 +368,6 @@ function tick(now){
 const query=new URLSearchParams(location.search);
 const start=guest?0:query.get('scene')==='memory'?9:query.get('scene')==='06'?10:0;
 setPage(start);if(!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);mountFlowField();requestAnimationFrame(tick);
-try{const {gallery}=await import('./display.js?v=7.9');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
-catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=7.9');
+try{const {gallery}=await import('./display.js?v=8.0');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
+catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=8.0');
  controller=flatGallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));$('fallback').hidden=true}

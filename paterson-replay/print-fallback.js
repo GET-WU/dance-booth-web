@@ -1,5 +1,5 @@
 // Use the projections of the real models on phones that can only display the baked renders.
-import {artworkURL} from './opening.js?v=8.7';
+import {artworkURL} from './opening.js?v=8.9';
 let layouts,wear;
 function image(url){return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=artworkURL(url)})}
 function polygon(path,corners){
@@ -20,7 +20,7 @@ function projectPhoto(picture,quadrilateral,gloss){
  const ctx=image.getContext('2d',{willReadFrequently:true}),side=Math.min(picture.naturalWidth,picture.naturalHeight);
  ctx.drawImage(picture,(picture.naturalWidth-side)/2,(picture.naturalHeight-side)/2,side,side,0,0,720,720);
  if(gloss){
-  ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.42;ctx.drawImage(gloss,0,0,720,720);ctx.restore();
+  ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.50;ctx.drawImage(gloss,0,0,720,720);ctx.restore();
   const strip=ctx.createLinearGradient(0,720,720,0);
   for(const [at,alpha] of [[0,0],[.34,0],[.50,.16],[.64,.03],[1,0]])strip.addColorStop(at,'rgba(235,245,255,'+alpha+')');
   ctx.fillStyle=strip;ctx.fillRect(0,0,720,720);

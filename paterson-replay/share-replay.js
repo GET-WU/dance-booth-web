@@ -50,7 +50,13 @@ async function embeddedMedia(url) {
   if (typeof url === 'string' && url.startsWith('data:')) return url;
   const response = await fetch(url);
   if (!response.ok) throw new Error('未能讀取本次重溫嘅素材。');
-  return asData(await response.blob());
+  let blob=await response.blob();
+  // Some static hosts label M4A as raw LATM. Offline data URLs need the MP4
+  // container type explicitly, unlike streamed media which browsers can sniff.
+  if(blob.type==='audio/mp4a-latm'&&await blob.slice(4,8).text()==='ftyp'){
+    blob=blob.slice(0,blob.size,'audio/mp4');
+  }
+  return asData(blob);
 }
 
 async function selectedTracks(values, ids) {

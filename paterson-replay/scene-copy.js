@@ -75,3 +75,11 @@ export function developSavedPrint(update,isCurrent){
   requestAnimationFrame(tick);
  });
 }
+
+export function captureFrame(video){
+ if(!video.videoWidth||!video.videoHeight)throw Error('camera frame unavailable');
+ const c=document.createElement('canvas'),size=Math.min(900,video.videoWidth,video.videoHeight);
+ c.width=c.height=size;const g=c.getContext('2d');const side=Math.min(video.videoWidth,video.videoHeight);
+ g.drawImage(video,(video.videoWidth-side)/2,(video.videoHeight-side)/2,side,side,0,0,size,size);
+ return c;
+}

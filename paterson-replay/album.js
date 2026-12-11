@@ -1,7 +1,7 @@
-import {poseSettings} from './pose-settings.js?v=9.7';
+import {poseSettings} from './pose-settings.js?v=9.8';
 import {burstConfetti} from './confetti.js?v=9.4';
 import {mountTilt} from './tilt.js?v=9.3';
-import {artworkURL} from './opening.js?v=9.7';
+import {artworkURL} from './opening.js?v=9.8';
 import {mountFlowField} from './flow-field.js?v=9.5';
 import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt} from './scene-copy.js?v=9.4';
 import {story} from './story-data.js?v=9.4';
@@ -117,7 +117,7 @@ function renderStill(n){const img=$('fallback');if(controller||n===0||n===8||n>1
  img.hidden=false;img.src=artworkURL('art/still-'+n+'.webp');img.alt=(pages[n]?.title||'取景框')+' · 三維模型';
  const stamp=epoch;
  if(Object.keys(photos).length && (n>=3&&n<=7||n===9)){
-   import('./print-fallback.js?v=9.7').then(m=>m.compositePrints(n,{...photos})).then(url=>{
+   import('./print-fallback.js?v=9.8').then(m=>m.compositePrints(n,{...photos})).then(url=>{
      if(!controller && stamp===epoch)img.src=url;
    }).catch(()=>{});
  }
@@ -486,11 +486,11 @@ const query=new URLSearchParams(location.search);
 const start=guest?0:query.get('scene')==='memory'?9:query.get('scene')==='06'?10:0;
 setPage(start);if(!editing&&!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);mountFlowField();requestAnimationFrame(tick);
 await document.fonts.load('800 18px "Recap Latin"','TRACK 06').catch(()=>{});
-try{const {gallery}=await import('./display.js?v=9.7');controller=gallery(stage,poses,editing);controller.setLayoutPage(page);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
-catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=9.7');
+try{const {gallery}=await import('./display.js?v=9.8');controller=gallery(stage,poses,editing);controller.setLayoutPage(page);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
+catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=9.8');
  controller=flatGallery(stage,poses);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));$('fallback').hidden=true}
 
 if(editing){
- const {mountPoseEditor}=await import('./pose-editor.js?v=9.7');
+ const {mountPoseEditor}=await import('./pose-editor.js?v=9.8');
  mountPoseEditor(poses,controller?.layoutItems?controller:null,n=>{setPage(n);if(n===2){dateAt(0);$('dateReel').style.visibility='visible'}});
 }

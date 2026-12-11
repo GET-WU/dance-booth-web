@@ -1,4 +1,4 @@
-import {neutral} from './pose-settings.js?v=9.7';
+import {neutral} from './pose-settings.js?v=9.8';
 
 const titles=['封面','打開唱片盒','日期倒數','01 入群第一首歌','02 百德新街估歌仔','03 旋轉木馬','04 18 蚊雞翼','05 濕趴家人','其實我知','猿糞真係好神奇','06 炫彩記憶球','相機取景','拍立得顯影','結尾'];
 const axes=['X','Y','Z'];

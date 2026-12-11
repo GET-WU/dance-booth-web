@@ -1,5 +1,6 @@
 import {FilesetResolver, ImageSegmenter} from './vendor/vision/vision_bundle.mjs';
 function surface(w, h) {
+  if(typeof document==='undefined')return new OffscreenCanvas(w,h);
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   return c;
@@ -39,37 +40,64 @@ function selectHead(labels, w, h) {
   return selected;
 }
 
-async function createSegmenter() {
-  const files = await FilesetResolver.forVisionTasks(new URL('./vendor/vision/wasm',import.meta.url).href);
-  return ImageSegmenter.createFromOptions(files, {
-    baseOptions: {modelAssetPath: new URL('./vendor/vision/head.tflite',import.meta.url).href}, runningMode: 'IMAGE',
+async function modelBytes(report){
+ // This is the same multiclass model, with its large float weights rounded to
+ // half precision before gzip. Decompression yields a regular TFLite model.
+ const compact=typeof DecompressionStream==='function'&&typeof TransformStream==='function';
+ const path=compact?'./vendor/vision/head-lite.bin':'./vendor/vision/head.tflite';
+ const response=await fetch(new URL(path,import.meta.url));
+ if(!response.ok)throw Error('未能載入顯影工具。');
+ const total=Number(response.headers.get('content-length'));
+ let stream=response.body;
+ if(stream&&typeof TransformStream==='function'){
+  let received=0,reported=0;
+  stream=stream.pipeThrough(new TransformStream({transform(chunk,controller){
+   received+=chunk.byteLength;controller.enqueue(chunk);
+   if(total&&received-reported>=262144){report(.78*Math.min(1,received/total));reported=received}
+  }}));
+ }
+ if(compact)stream=stream.pipeThrough(new DecompressionStream('gzip'));
+ const data=await (stream?new Response(stream):response).arrayBuffer();
+ report(.78);return new Uint8Array(data);
+}
+
+async function createSegmenter(report) {
+  const [files,bytes]=await Promise.all([FilesetResolver.forVisionTasks(new URL('./vendor/vision/wasm',import.meta.url).href),modelBytes(report)]);
+  const model=await ImageSegmenter.createFromOptions(files, {
+    baseOptions: {modelAssetBuffer:bytes}, runningMode: 'IMAGE',
     outputCategoryMask: true, outputConfidenceMasks: false
   });
+  // Initialise the inference graph before the shutter, including the first invocation.
+  try{report(.92);model.segment(surface(256,256),()=>{});report(1);return model}catch(error){model.close();throw error}
 }
 
 let ready;
-export function warmHead(){
-  return ready ||= createSegmenter().catch(error=>{ready=null;throw error});
+export function warmHead(report=()=>{}){
+  return ready ||= createSegmenter(report).catch(error=>{ready=null;throw error});
 }
 
 export async function cutHead(photo){
   const model=await warmHead();
-  try {
-    let head;
-    model.segment(photo, result => {
-      const mask = result.categoryMask, w = mask.width, h = mask.height;
-      const {indices, left, right, top, bottom} = selectHead(mask.getAsUint8Array(), w, h);
-      const alpha = surface(w, h), ctx = alpha.getContext('2d');
-      const pixels = ctx.createImageData(w, h);
-      for (const i of indices) pixels.data[i * 4 + 3] = 255;
-      ctx.putImageData(pixels, 0, 0);
-      const sx = photo.width / w, sy = photo.height / h;
-      head = surface(Math.ceil((right - left + 1) * sx), Math.ceil((bottom - top + 1) * sy));
-      const out = head.getContext('2d');
-      out.drawImage(photo, -left * sx, -top * sy);
-      out.globalCompositeOperation = 'destination-in';
-      out.drawImage(alpha, -left * sx, -top * sy, photo.width, photo.height);
-    });
-    return head;
-  } finally { ready=null; model.close(); }
+  const input=surface(256,256);
+  input.getContext('2d').drawImage(photo,0,0,256,256);
+  let head;
+  model.segment(input, result => {
+    const mask = result.categoryMask, w = mask.width, h = mask.height;
+    const {indices, left, right, top, bottom} = selectHead(mask.getAsUint8Array(), w, h);
+    const alpha = surface(w, h), ctx = alpha.getContext('2d');
+    const pixels = ctx.createImageData(w, h);
+    for (const i of indices) pixels.data[i * 4 + 3] = 255;
+    ctx.putImageData(pixels, 0, 0);
+    const sx = photo.width / w, sy = photo.height / h;
+    head = surface(Math.ceil((right - left + 1) * sx), Math.ceil((bottom - top + 1) * sy));
+    const out = head.getContext('2d');
+    out.drawImage(photo, -left * sx, -top * sy);
+    out.globalCompositeOperation = 'destination-in';
+    out.drawImage(alpha, -left * sx, -top * sy, photo.width, photo.height);
+  });
+  return head;
+}
+
+export function releaseHead(){
+ const current=ready;ready=null;current?.then(model=>model.close(),()=>{});
 }

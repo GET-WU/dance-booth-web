@@ -1,5 +1,5 @@
 import {mountTilt} from './tilt.js?v=7.8';
-import {artworkURL} from './opening.js?v=8.6';
+import {artworkURL} from './opening.js?v=8.7';
 import {mountFlowField} from './flow-field.js?v=8.5';
 import {fadeCopy,revealCopy,dissolveFilm,moveSurface} from './scene-copy.js?v=8.6';
 import {story} from './story-data.js?v=8.6';
@@ -26,15 +26,21 @@ for(let day=Date.UTC(2026,11,19);day>=Date.UTC(2026,7,10);day-=86400000){
 function dateColumn(){
  const window=document.createElement('span'),strip=document.createElement('span');
  const current=document.createElement('b'),next=document.createElement('b');
+ for(const row of [current,next])row.append(document.createElement('span'),document.createElement('span'));
  window.className='date-column';strip.append(current,next);window.append(strip);
  return {window,strip,current,next};
 }
 const month=dateColumn(),dayNumber=dateColumn();
 $('dates').replaceChildren(month.window,'.',dayNumber.window);
 function roll(column,current,next,fraction){
- if(column.current.textContent!==current)column.current.textContent=current;
- if(column.next.textContent!==next)column.next.textContent=next;
- column.strip.style.transform='translateY(-'+fraction*50+'%)';
+ for(const [row,value] of [[column.current,current],[column.next,next]]){
+  if(row.textContent!==value){row.firstChild.textContent=value[0];row.lastChild.textContent=value[1]}
+ }
+ // Rotate two complete faces of a drum; neither glyph crosses a clipping edge.
+ const angle=fraction*Math.PI/2,up=Math.cos(angle),down=Math.sin(angle);
+ column.current.style.transform='translateY('+(-.49*down)+'em) scaleY('+up+')';
+ column.next.style.transform='translateY('+(.49*up)+'em) scaleY('+down+')';
+ column.current.style.opacity=up;column.next.style.opacity=down;
 }
 // Give each of the four month boundaries a readable roll inside the short rewind.
 const stops=[0];
@@ -51,10 +57,11 @@ function dateAt(progress){
  roll(month,m,nextM,m===nextM?0:fraction);roll(dayNumber,d,nextD,fraction);
 }
 let page=-1,epoch=0,busy=false,showing=true,clock=0,prevTime=0,controller=null;
+let proof=null;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let dateStart=null,dateFade=null;
 let finaleUrl='',takeHistory=[],shareFile=null,shareVersion=0,memoryModule,storageNotice='',captureTask=null;
-const memories=()=>memoryModule ||= import('./memories.js?v=8.6');
+const memories=()=>memoryModule ||= import('./memories.js?v=8.7');
 document.body.classList.toggle('guest',!!guest);
 let historyLoad;
 function loadHistory(){
@@ -93,7 +100,7 @@ function renderStill(n){const img=$('fallback');if(controller||n===0||n===8||n>1
  img.hidden=false;img.src=artworkURL('art/still-'+n+'.webp');img.alt=(pages[n]?.title||'取景框')+' · 三維模型';
  const stamp=epoch;
  if(Object.keys(photos).length && (n>=3&&n<=7||n===9)){
-   import('./print-fallback.js?v=8.6').then(m=>m.compositePrints(n,{...photos})).then(url=>{
+   import('./print-fallback.js?v=8.7').then(m=>m.compositePrints(n,{...photos})).then(url=>{
      if(!controller && stamp===epoch)img.src=url;
    }).catch(()=>{});
  }
@@ -122,6 +129,7 @@ function setPage(n,from=-1){
 
  epoch++;busy=false;clock=0;prevTime=performance.now();
  if(n!==11)stopCamera();stopAudio();
+ if(n!==12&&proof){captureTask?.abort();proof.close();proof=null}
  page=n;document.body.dataset.page=n;
  document.body.classList.toggle('camera-mode',n>=11);document.body.classList.toggle('hero',n<3);document.body.classList.toggle('text-only',n===8);
  $('player').hidden=n>=14;$('collection').hidden=n!==14;$('historyViewer').hidden=n!==15;
@@ -140,6 +148,7 @@ function setPage(n,from=-1){
  $('leaveRetake').hidden=n!==11||mode!=='retake';
  if(n===11){$('retry').hidden=true;$('shutter').hidden=true;$('cameraStatus').textContent=''}
  if(n===10&&!guest)loadHistory();
+ if(n===5&&!guest&&mode==='first')memories().then(m=>{if(page>=5&&page<=10&&mode==='first')m.warmFinale(clip,finaleUrl||m.defaultClip)});
  if(n===10&&!guest&&mode==='first')memories().then(m=>{if(page===10&&mode==='first')m.warmFinale(clip,finaleUrl||m.defaultClip)});
  const item=pages[n];
  if(item){heading(item,n);$('meta').textContent=item.meta;$('lines').replaceChildren(...item.lines.map(para));$('media').replaceChildren();
@@ -182,37 +191,35 @@ async function takePicture(){
  $('shutter').hidden=true;
  const request=askId,m=await memories();
  if(request!==askId||page!==11||!live)return;
- let photo;
- try{photo=m.snapshot(cam)}catch{cameraRetry();return}
- const source=finaleUrl||m.defaultClip;
- let recipe=null;
- if(source===m.defaultClip){
-  $('cameraStatus').textContent='幫你剪緊個頭像…';
-  const operation=m.headRecipe(photo);captureTask=operation;
-  try{recipe=await operation}
-  catch(error){
-   if(request===askId&&page===11){
-    $('cameraStatus').textContent=error.message.includes('未睇清')?error.message:'未能整好頭像，撳「拍照」再試。';
-    $('shutter').hidden=false;
-   }
-   return;
-  }finally{captureTask=null}
- }
- if(request!==askId||page!==11||!live)return;
+ let frame;
+ try{frame=m.captureFrame(cam)}catch{cameraRetry();return}
+ // setPage releases the camera synchronously, before encoding the still or loading any model.
  setPage(12,11);
+ const stamp=epoch,source=finaleUrl||m.defaultClip;
+ const lab=m.developPrint(frame);proof=lab;
+ const job=new AbortController();captureTask=job;
  $('mixStatus').textContent='';$('playClip').hidden=true;
- const run=m.compose({canvas:$('mixCanvas'),video:clip,photo,source,recipe,onBlocked:play=>{
-   $('playClip').textContent='播放';$('playClip').hidden=false;$('playClip').onclick=()=>{play();$('playClip').hidden=true}
- }});
- captureTask=run;
+ let recipe;
  try{
-  const take=await run;latest=take;takeHistory=[take,...takeHistory.filter(t=>t.id!==take.id)];
+  const photo=frame.toDataURL('image/jpeg',.9);
+  if(source===m.defaultClip)recipe=await m.headRecipe(frame,lab.progress);
+  if(epoch!==stamp||job.signal.aborted)return;
+  lab.progress(.94);
+  const take=await m.compose({canvas:$('mixCanvas'),video:clip,photo,source,recipe,signal:job.signal,
+   onFirstFrame:lab.finish,onBlocked:play=>{
+    lab.manual();$('playClip').textContent='播放';$('playClip').hidden=false;
+    $('playClip').onclick=()=>{play();$('playClip').hidden=true};
+   }});
+  if(epoch!==stamp||job.signal.aborted)return;
+  latest=take;takeHistory=[take,...takeHistory.filter(t=>t.id!==take.id)];
   try{await m.saveTake(take);storageNotice=''}catch{storageNotice='裝置未能儲存，今次開啟期間仍可重溫。'}
-  setPage(13,12);
- }catch{
-  $('mixStatus').textContent='未能播放片尾，可以重拍。';$('playClip').textContent='重拍';$('playClip').hidden=false;
-  $('playClip').onclick=()=>{mode='retake';cameraEntry()};
- }finally{captureTask=null}
+  if(epoch===stamp)setPage(13,12);
+ }catch(error){
+  if(epoch!==stamp||job.signal.aborted)return;
+  lab.manual();$('mixStatus').textContent=error.message.includes('未睇清')?error.message:'今次未整好，撳「重拍」再試。';
+  $('playClip').textContent='重拍';$('playClip').hidden=false;
+  $('playClip').onclick=()=>{if(latest)mode='retake';cameraEntry()};
+ }finally{recipe?.headImage?.close?.();if(captureTask===job)captureTask=null}
 }
 async function frontCamera(){
  const devices=navigator.mediaDevices;
@@ -370,8 +377,8 @@ document.addEventListener('visibilitychange',()=>{
  }else if(page===11&&(guest||mode==='replay')&&!waiting){cameraEntry()}
  else if(!drawer.open&&audio.getAttribute('src'))audio.play().catch(()=>{});
 });
-window.addEventListener('pagehide',()=>{stopCamera();audio.pause();clip.pause();if(page===15)endHistory()});
-window.addEventListener('pageshow',e=>{if(e.persisted&&page===15&&activeTake)playHistory(activeTake)});
+window.addEventListener('pagehide',()=>{captureTask?.abort();proof?.close();stopCamera();audio.pause();clip.pause();if(page===15)endHistory()});
+window.addEventListener('pageshow',e=>{if(e.persisted&&page===12){setPage(latest?13:10,12)}else if(e.persisted&&page===15&&activeTake)playHistory(activeTake)});
 function tick(now){
  const dt=Math.max(0,now-prevTime);prevTime=now;
  if(showing&&!drawer.open){
@@ -396,6 +403,6 @@ const query=new URLSearchParams(location.search);
 const start=guest?0:query.get('scene')==='memory'?9:query.get('scene')==='06'?10:0;
 setPage(start);if(!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);mountFlowField();requestAnimationFrame(tick);
 await document.fonts.load('800 18px "Recap Latin"','TRACK 06').catch(()=>{});
-try{const {gallery}=await import('./display.js?v=8.6');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
-catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=8.6');
+try{const {gallery}=await import('./display.js?v=8.7');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
+catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=8.7');
  controller=flatGallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));$('fallback').hidden=true}

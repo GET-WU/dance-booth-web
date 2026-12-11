@@ -1,5 +1,5 @@
 // Use the projections of the real models on phones that can only display the baked renders.
-import {artworkURL} from './opening.js?v=9.7';
+import {artworkURL} from './opening.js?v=9.8';
 let layouts,wear;
 function image(url){return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=artworkURL(url)})}
 function polygon(path,corners){
@@ -68,7 +68,7 @@ export async function compositePrints(page,photos){
   const front=await image(foreground[page]);
   const face=new Path2D();polygon(face,cards[0].face);
   g.save();g.clip(face);g.drawImage(front,0,0,1,1);g.restore();
-  if(page===7)insetAt(g,await image(photos[5]),.77222,.29028,.17083);
+  if(page===7)insetAt(g,await image(photos[5]),0.74722,0.31528,0.16250);
  }
  return canvas.toDataURL('image/webp',.94);
 }

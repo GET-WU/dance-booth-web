@@ -1,4 +1,4 @@
-import {exposureClock,shakePrompt} from './scene-copy.js?v=9.0';
+import {exposureClock,shakePrompt,printExposure} from './scene-copy.js?v=9.4';
 // Both the snapshot and its playback belong to the same take.
 let dbPromise;
 function database(){
@@ -163,7 +163,7 @@ export function developPrint(snapshot){
  const film=document.getElementById('proofPhoto'),hint=document.getElementById('shakeHint');
  const g=film.getContext('2d'),start=performance.now(),bleachMs=320;
  film.width=snapshot.width;film.height=snapshot.height;g.drawImage(snapshot,0,0);
- film.style.opacity='1';panel.hidden=false;ending.classList.add('proof-active');hint.textContent='';
+ film.style.opacity='1';film.style.filter='';panel.hidden=false;ending.classList.add('proof-active');hint.textContent='';
  let raf=0,closed=false,source=null,resolveReveal=null,exposure=null,expansion=null;
  let listening=false,swapped=false;
  function tick(now){
@@ -177,7 +177,8 @@ export function developPrint(snapshot){
    if(source){
     if(!swapped){film.width=source.width;film.height=source.height;g.drawImage(source,0,0);swapped=true}
     const t=exposure.fraction(now);
-    film.style.opacity=String(t*t*(3-2*t));
+    const {opacity,brightness}=printExposure(t);
+    film.style.opacity=String(opacity);film.style.filter=t===1?'':'brightness('+brightness+')';
     if(t===1){raf=requestAnimationFrame(expand);return}
    }
   }
@@ -197,7 +198,7 @@ export function developPrint(snapshot){
  }
  function close(){
   if(closed)return;closed=true;stop();expansion?.cancel();resolveReveal?.();resolveReveal=null;
-  ending.classList.remove('proof-active','proof-expand','proof-manual');panel.hidden=true;film.width=film.height=1;
+  ending.classList.remove('proof-active','proof-expand','proof-manual');panel.hidden=true;film.style.filter='';film.width=film.height=1;
  }
  raf=requestAnimationFrame(tick);
  return {

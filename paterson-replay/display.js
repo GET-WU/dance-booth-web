@@ -72,6 +72,7 @@ export function gallery(host){
   const scale=1-z/camera.position.z;return pose(x*scale,y*scale,z,size*scale,rx,ry,rz);
  }
  function setPage(n,from=-1){
+  development=null;
   origins=new Map(all.filter(m=>m.visible && page>=0).map(m=>[m,read(m)]));
   phaseAtEntry=casePhase;
   if(n===1&&from!==0)phaseAtEntry=from===2?.22:0;
@@ -197,19 +198,22 @@ export function gallery(host){
     m.visible=true;place(m,exitPose,a,t);
    }
   }
-  feedBlend.value=feed&&!reduced?ease((now-feedStart)/360):1;
+  const developing=page===11&&development;
+  feedBlend.value=developing?development.opacity:feed&&!reduced?ease((now-feedStart)/360):1;
+  feedBrightness.value=developing?development.brightness:1;
   const drift=reduced?0:settledFloat(page,age);
   if(drift)for(const m of all)if(m.visible)m.position.y+=drift;
   art.lightPaper(orb.visible?orb:pages[4].visible?pages[4].children[1]:null,orb.visible);
   draw(scene,camera);
  }
  const livePlane=card.children.find(o=>o.userData.print===6);
- const barePrint=livePlane.material.map,feedBlend={value:1};
+ const barePrint=livePlane.material.map,feedBlend={value:1},feedBrightness={value:1};
+ let development=null;
  const filmCoat=livePlane.material.onBeforeCompile;
  livePlane.material.onBeforeCompile=shader=>{
   filmCoat(shader);
-  shader.uniforms.feedBlend=feedBlend;shader.fragmentShader='uniform float feedBlend;\n'+shader.fragmentShader;
-  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb=mix(vec3(.97),diffuseColor.rgb,feedBlend);');
+  shader.uniforms.feedBlend=feedBlend;shader.uniforms.feedBrightness=feedBrightness;shader.fragmentShader='uniform float feedBrightness; uniform float feedBlend;\n'+shader.fragmentShader;
+  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb=mix(vec3(.97),diffuseColor.rgb*feedBrightness,feedBlend);');
  };
  let feed=null,feedStart=0,frameToken=0,photoKey='';
  function setFeed(map){
@@ -252,5 +256,5 @@ export function gallery(host){
   if(page===1)return casePhase>=1;
   if(page===0&&source===1)return casePhase<=0&&(reduced||lastDraw-start>=710);
   return reduced||lastDraw-start>=entranceDuration(page)
- },rewindTo(value){rewind=value},exitPage(){leaving=performance.now()},render,photo,aim,cameraFeed,printPhoto};
+ },rewindTo(value){rewind=value},exitPage(){leaving=performance.now()},render,photo,aim,cameraFeed,printPhoto,developPhoto(settings){development=settings}};
 }

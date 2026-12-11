@@ -57,15 +57,20 @@ export function exposureClock(start,bleachedMs=0){
  };
 }
 
-export function developSavedPrint(stage,isCurrent){
+// The image gains density against white paper as its exposure settles.
+export function printExposure(t){
+ const opacity=t*t*(3-2*t);
+ return {opacity,brightness:1+1.45*(1-t)*(1-t)};
+}
+export function developSavedPrint(update,isCurrent){
  const clock=exposureClock(performance.now());
- const exposure=reduced.matches?null:stage.animate([{filter:'brightness(1.75) saturate(.18)'},{filter:'none'}],{duration:exposureMs,fill:'both'});
- exposure?.pause();
+ update(printExposure(0));
  return new Promise(resolve=>{
   function tick(now){
-   const t=clock.fraction(now);
-   if(t<1&&isCurrent()){if(exposure)exposure.currentTime=t*exposureMs;requestAnimationFrame(tick);return}
-   clock.close();exposure?.cancel();resolve();
+   if(!isCurrent()){clock.close();resolve();return}
+   const t=clock.fraction(now);update(printExposure(t));
+   if(t<1){requestAnimationFrame(tick);return}
+   clock.close();resolve();
   }
   requestAnimationFrame(tick);
  });

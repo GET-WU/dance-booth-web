@@ -1,7 +1,7 @@
 import {mountTilt} from './tilt.js?v=7.8';
 import {artworkURL} from './opening.js?v=8.4';
-import {mountFlowField} from './flow-field.js?v=8.4';
-import {holdCopy,revealCopy,moveSurface,dedicationPoint} from './scene-copy.js?v=8.2';
+import {mountFlowField} from './flow-field.js?v=8.5';
+import {fadeCopy,revealCopy,dissolveFilm,moveSurface,dedicationPoint} from './scene-copy.js?v=8.5';
 import {story} from './story-data.js?v=8.2';
 
 const $=id=>document.getElementById(id),drawer=$('drawer'),stage=$('stage'),copy=$('copy');
@@ -102,7 +102,7 @@ function prepareShare(){
  if(guest||!latest)return;
  if(shareFile&&shareFile.memoryId===latest.id)return;
  const revision=++shareVersion;shareFile=null;$('share').disabled=true;
- import('./share-replay.js?v=8.4').then(m=>m.shareReplay({photo:latest.photo,photos,songs})).then(file=>{
+ import('./share-replay.js?v=8.5').then(m=>m.shareReplay({photo:latest.photo,photos,songs})).then(file=>{
    if(revision===shareVersion){shareFile=file;shareFile.memoryId=latest.id;$('share').disabled=false}
  }).catch(()=>{if(revision===shareVersion){$('share').disabled=false;$('resultStatus').textContent='未能準備重溫檔，撳分享可再試。'}});
 }
@@ -118,7 +118,7 @@ function setPage(n,from=-1){
  const anchor=from===8&&n===9?dedicationPoint($('title')):null;
  const fadingDate=from===2&&n!==2&&!reduced&&$('dateReel').style.visibility==='visible';
  dateFade?.cancel();dateFade=null;
- const echo=from!==2&&from>=0&&page!==n&&from<=13&&n<=13?holdCopy(textAt(from)):null;
+ if(from===12&&n===13)dissolveFilm($('mixCanvas'));
  if(page===15&&n!==15)endHistory();
 
  epoch++;busy=false;clock=0;prevTime=performance.now();
@@ -159,11 +159,22 @@ function setPage(n,from=-1){
  }
  if(n<=10 && (from>10||n===0))controller?.printPhoto(null);
  $('cameraCue').hidden=n!==10||mode!=='first';controller?.setPage(n,from,anchor);renderStill(n);window.scrollTo(0,0);
- revealCopy(echo,n===2?null:textAt(n),from,n);
+ revealCopy(n===2?null:textAt(n));
+}
+function afterTextExit(action){
+ if(busy)return;
+ const text=(page>=0&&page<=10&&page!==2)||page===13?textAt(page):null;
+ const fade=fadeCopy(text,page===13?360:210);
+ if(!fade){action();return}
+ busy=true;syncAdvance();const stamp=epoch;
+ fade.finished.then(()=>{
+  if(epoch!==stamp)return;
+  busy=false;action();
+ }).finally(()=>{fade.cancel();if(epoch===stamp)busy=false});
 }
 function navigate(n){
  if(n<0||n>10||busy||n===page)return;
- setPage(n,page);
+ afterTextExit(()=>setPage(n,page));
 }
 function pause(ms){return new Promise(ok=>setTimeout(ok,ms))}
 function cameraRetry(){stopCamera();$('retry').hidden=false;$('shutter').hidden=true;$('cameraStatus').textContent='未能開啟鏡頭，撳「開相機」再試。'}
@@ -243,12 +254,12 @@ function syncAdvance(){
  const disabled=!canAdvance();
  if($('advance').disabled!==disabled){$('advance').disabled=disabled;$('cameraCue').disabled=disabled}
 }
-function advance(){if(!canAdvance())return;if(page===10){if(!guest)memories().then(m=>m.primeAudio(clip));cameraEntry();return}if(page>=0&&page<10&&page!==2)navigate(page+1)}
-function previous(){if(page===14||page===15){libraryBack();return}if(page===13){mode=guest?'guest':'replay';setPage(10,13);return}if(page===11){if(mode==='retake'){setPage(13,11);return}setPage(10,11);return}if(page>0&&page<=10&&canAdvance())navigate(page-1)}
+function advance(){if(!canAdvance())return;if(page===10){if(!guest)memories().then(m=>m.primeAudio(clip));afterTextExit(cameraEntry);return}if(page>=0&&page<10&&page!==2)navigate(page+1)}
+function previous(){if(busy)return;if(page===14||page===15){libraryBack();return}if(page===13){mode=guest?'guest':'replay';afterTextExit(()=>setPage(10,13));return}if(page===11){if(mode==='retake'){setPage(13,11);return}setPage(10,11);return}if(page>0&&page<=10&&canAdvance())navigate(page-1)}
 $('leaveRetake').onclick=previous;
 $('cameraCue').onclick=advance;$('advance').onclick=advance;$('retry').onclick=cameraEntry;$('shutter').onclick=takePicture;
-$('restart').onclick=()=>{mode=guest?'guest':'replay';setPage(0,13)};
-$('retake').onclick=()=>{if(guest)return;mode='retake';memories().then(m=>m.primeAudio(clip));controller?.printPhoto(null);cameraEntry()};
+$('restart').onclick=()=>{if(busy)return;mode=guest?'guest':'replay';afterTextExit(()=>setPage(0,13))};
+$('retake').onclick=()=>{if(guest||busy)return;mode='retake';memories().then(m=>m.primeAudio(clip));afterTextExit(()=>{controller?.printPhoto(null);cameraEntry()})};
 $('share').onclick=async()=>{
  if(guest)return;if(!shareFile){prepareShare();return}
  try{if(navigator.canShare?.({files:[shareFile]}))await navigator.share({files:[shareFile],title:'百德新街二周目'});

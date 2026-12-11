@@ -1,45 +1,24 @@
-// Keep the already-painted lettering on screen while the next layout is measured.
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let outgoing=null;
-const entering=new Set();
-function animated(node,frames,timing){
- const animation=node.animate(frames,timing);entering.add(animation);
- animation.finished.catch(()=>{}).finally(()=>entering.delete(animation));
+const curve='cubic-bezier(.68,0,.32,1)';
+
+// Fade the existing typeset node while its original grid and page styles still apply.
+export function fadeCopy(element,duration){
+ if(reduced.matches||!element||!element.getClientRects().length)return null;
+ return element.animate([{opacity:getComputedStyle(element).opacity},{opacity:0}],{duration,easing:curve,fill:'forwards'});
 }
-export function holdCopy(element){
- if(!element||element.hidden||reduced.matches||getComputedStyle(element).visibility==='hidden')return null;
- const rect=element.getBoundingClientRect();if(rect.height<1||rect.width<1)return null;
- const old=element.cloneNode(true),original=[element,...element.querySelectorAll('*')],copies=[old,...old.querySelectorAll('*')];
- for(let i=0;i<original.length;i++){
-  const source=original[i],target=copies[i],style=getComputedStyle(source);
-  target.removeAttribute('id');target.removeAttribute('autofocus');
-  for(const prop of ['font','font-weight','line-height','letter-spacing','text-align','text-shadow','font-style','white-space','width','box-sizing','color','margin','padding','display','max-width','text-wrap','opacity','background-color','border-radius']){
-   target.style.setProperty(prop,style.getPropertyValue(prop));
-  }
-  if(i&&source.parentElement===element){
-   const b=source.getBoundingClientRect();
-   Object.assign(target.style,{position:'absolute',left:b.left-rect.left+'px',top:b.top-rect.top+'px',width:b.width+'px',height:b.height+'px',margin:0,transform:'none'});
-  }
-  if(target.tagName==='CANVAS'&&source.width){target.getContext('2d').drawImage(source,0,0);target.style.width=style.width;target.style.height=style.height}
-  if(target.tagName==='VIDEO'){target.removeAttribute('src');target.hidden=true}
- }
- old.classList.add('scene-echo');old.inert=true;old.setAttribute('aria-hidden','true');
- Object.assign(old.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',maxWidth:'none',margin:0,boxSizing:'border-box',pointerEvents:'none',zIndex:element.classList.contains('event-poster')?0:3});
- outgoing?.remove();outgoing=old;document.body.append(old);
- return old;
+export function revealCopy(element){
+ if(!reduced.matches&&element&&!element.hidden&&element.id!=='mixCanvas')
+  element.animate([{opacity:0},{opacity:1}],{duration:540,easing:curve});
 }
-export function revealCopy(old,element,from,to){
- for(const a of entering)a.cancel();entering.clear();
- if(reduced.matches){old?.remove();return}
- if(old){
-  const bridge=from===8&&to===9;
-  const replay=from===13&&to===0;
-  const animation=old.animate([{opacity:1},{opacity:0}],{duration:replay?820:bridge?730:510,easing:'cubic-bezier(.68,0,.32,1)',fill:'forwards'});
-  animation.finished.finally(()=>{old.remove();if(outgoing===old)outgoing=null});
- }
- if(!element||element.hidden||element.id==='mixCanvas')return;
- const delay=old?(from===8&&to===9?265:170):0;
- animated(element,[{opacity:0},{opacity:1}],{duration:540,delay,easing:'cubic-bezier(.68,0,.32,1)',fill:'backwards'});
+// The film's final raster frame has no text layout to preserve.
+export function dissolveFilm(canvas){
+ if(reduced.matches)return;
+ const box=canvas.getBoundingClientRect();if(!box.width||!box.height)return;
+ const frame=document.createElement('canvas');frame.width=canvas.width;frame.height=canvas.height;
+ frame.getContext('2d').drawImage(canvas,0,0);frame.setAttribute('aria-hidden','true');
+ Object.assign(frame.style,{position:'fixed',left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px',pointerEvents:'none',zIndex:3});
+ document.body.append(frame);
+ frame.animate([{opacity:1},{opacity:0}],{duration:510,easing:curve,fill:'forwards'}).finished.then(()=>frame.remove(),()=>frame.remove());
 }
 
 export function moveSurface(element,origin){

@@ -15,9 +15,10 @@ export async function saveTake(take){const db=await database();await new Promise
 export async function listTakes(){const db=await database();return new Promise((ok,fail)=>{const r=db.transaction('takes').objectStore('takes').getAll();r.onsuccess=()=>ok(r.result.sort((a,b)=>b.created-a.created));r.onerror=()=>fail(r.error)})}
 export {captureFrame} from './scene-copy.js?v=10.2';
 const loadImage=url=>new Promise((ok,fail)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=fail;im.src=url});
-// Only the camera flow downloads the segmentation runtime.
-export const defaultClip='encore.mp4?v=8.6';
-const headTools=()=>import('./head-client.js?v=10.1');
+// The owner player prepares the same template and model used by capture.
+export let defaultClip='encore.mp4?v=8.6';
+export function setPreparedClip(url){defaultClip=url}
+const headTools=()=>import('./head-client.js?v=11.0');
 let trackPromise;
 function loadTrack(){
  return trackPromise ||= fetch(new URL('./head-track.json',import.meta.url)).then(response=>{
@@ -25,9 +26,12 @@ function loadTrack(){
   return response.json();
  }).catch(error=>{trackPromise=null;throw error});
 }
+export function preparePortrait(report){
+ return Promise.all([headTools().then(m=>m.warmHead(report)),loadTrack()]);
+}
 export function warmFinale(video,source){
  prepareClip(video,source);
- if(source===defaultClip)Promise.all([headTools().then(m=>m.warmHead()),loadTrack()]).catch(()=>{});
+ if(source===defaultClip)preparePortrait().catch(()=>{});
 }
 // Decode the template and load the portrait model before arming the shutter.
 export async function readyForCapture(video,source){
@@ -43,7 +47,7 @@ export async function readyForCapture(video,source){
   video.addEventListener('loadeddata',done);video.addEventListener('error',done);
  });
  try{
-  await Promise.all([decoded,source===defaultClip?Promise.all([headTools().then(m=>m.warmHead()),loadTrack()]):null]);
+  await Promise.all([decoded,source===defaultClip?preparePortrait():null]);
  }finally{video.pause()}
  if(video.currentTime!==0){
   await new Promise((resolve,reject)=>{

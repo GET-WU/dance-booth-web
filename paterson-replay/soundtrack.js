@@ -1,7 +1,7 @@
 // Keep two streaming decoders for the entire album. GainNodes provide continuous
 // volume control on phones where HTMLMediaElement.volume is read-only.
 export const albumMusic = Object.fromEntries(['opening','01','02','03','04','05','ending']
- .map((name,i)=>[i,'music/'+name+'.m4a?v=10.1']));
+ .map((name,i)=>[i,'music/'+name+'.m4a?v=11.0']));
 
 export function sceneSong(page,mode){
  if(page<=2)return 0;
@@ -11,26 +11,7 @@ export function sceneSong(page,mode){
  return null;
 }
 
-// Ask for the upcoming header even while both media elements are still audible.
-function prepareStarts(){
- if(window.PATERSON_SHARED||location.protocol==='file:')return ()=>{};
- const sw=navigator.serviceWorker;
- const urls=new Set(Object.values(albumMusic));
- let registration,wanted;
- function send(){
-  if(wanted&&registration?.active)registration.active.postMessage({warm:new URL(wanted,location.href).href});
- }
- if(sw){
-  sw.register('./music-start-worker.js').then(async reg=>{
-   registration=reg;await sw.ready;send();
-  }).catch(()=>{});
-  sw.addEventListener('controllerchange',send);
- }
- return url=>{if(url!==wanted&&urls.has(url)){wanted=url;send()}};
-}
-
 export function createSoundtrack(onState=()=>{}){
- const warm=prepareStarts();
  const Context=window.AudioContext||window.webkitAudioContext;
  const context=Context?new Context():null;
  const channels=Array.from({length:2},()=>{
@@ -91,8 +72,7 @@ export function createSoundtrack(onState=()=>{}){
  function preload(){
   const idle=channels.find(c=>c!==target&&c.level===0);
   if(idle&&nextURL&&target?.url!==nextURL){
-   const cachedStarts=!window.PATERSON_SHARED&&navigator.serviceWorker?.controller?.scriptURL.endsWith('/music-start-worker.js');
-   load(idle,nextURL,cachedStarts?'metadata':'auto');
+   load(idle,nextURL,'metadata');
   }
  }
  function update(now){
@@ -114,7 +94,7 @@ export function createSoundtrack(onState=()=>{}){
   update(ms?now:now+1);
  }
  function cue(url,ms=0,upcoming=null){
-  nextURL=upcoming;warm(upcoming);
+  nextURL=upcoming;
   if((target?.url??null)===url){
    if(!url&&!ms&&ramp){cancelAnimationFrame(frame);fade(0)}
    if(!ramp)preload();

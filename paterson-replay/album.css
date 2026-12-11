@@ -202,3 +202,13 @@ body.text-only #copy #title{white-space:pre;max-width:none;font-size:min(13.7cqi
 #viewfinder .preview-attached .lens,#viewfinder .preview-attached video{width:100%;height:100%;display:block}
 #viewfinder :is(#retry,#shutter,#leaveRetake,#replayHint){z-index:2}
 #replayHint{padding-inline:1.25rem}
+
+#albumLoader{position:fixed;inset:0;z-index:1000;display:grid;place-content:center;justify-items:center;gap:1.2rem;color:#fff3ff;background:radial-gradient(ellipse at 74% 18%,#532b67 0,transparent 57%),radial-gradient(ellipse at 0% 110%,#413378 0,transparent 55%),#191326}
+#albumLoader .load-disc{width:clamp(85px,24vw,145px);aspect-ratio:1;border-radius:50%;background:conic-gradient(from 24deg,#edd1ef,#7f67a5,#c9ff93,#abd7ed,#7f67a5,#ffb9c9,#edd1ef);mask:radial-gradient(circle,transparent 0 11%,#000 12%);animation:load-spin 4s linear infinite}
+#albumLoader h2{margin:0;font-size:clamp(24px,6vw,38px)}
+.load-progress{display:flex;align-items:center;gap:12px;width:min(65vw,300px)}
+#loadMeter{flex:1;min-width:0;height:5px;border:0;appearance:none;background:#ffffff32;border-radius:4px;overflow:hidden}
+#loadMeter::-webkit-progress-bar{background:#ffffff32}#loadMeter::-webkit-progress-value{background:#d8ff61}#loadMeter::-moz-progress-bar{background:#d8ff61}
+#loadPercent{width:4ch;text-align:right;font-variant-numeric:tabular-nums;color:#d8ff61}
+#loadRetry{background:#362c48}
+@keyframes load-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#albumLoader .load-disc{animation:none}}

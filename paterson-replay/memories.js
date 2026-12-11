@@ -1,3 +1,4 @@
+import {exposureClock,shakePrompt} from './scene-copy.js?v=9.0';
 // Both the snapshot and its playback belong to the same take.
 let dbPromise;
 function database(){
@@ -163,22 +164,7 @@ export function developPrint(snapshot){
  const g=film.getContext('2d'),start=performance.now(),bleachMs=320;
  film.width=snapshot.width;film.height=snapshot.height;g.drawImage(snapshot,0,0);
  film.style.opacity='1';panel.hidden=false;ending.classList.add('proof-active');hint.textContent='';
- let raf=0,closed=false,source=null,resolveReveal=null,boost=0,previousGravity=null,previousAngle=null,expansion=null;
- function accelerate(){boost=Math.min(780,boost+120)}
- function motion(event){
-  const a=event.acceleration,gravity=event.accelerationIncludingGravity;
-  if(a&&[a.x,a.y,a.z].every(Number.isFinite)){
-   if(Math.hypot(a.x,a.y,a.z)>4)accelerate();
-  }else if(gravity&&[gravity.x,gravity.y,gravity.z].every(Number.isFinite)){
-   if(previousGravity&&Math.hypot(gravity.x-previousGravity.x,gravity.y-previousGravity.y,gravity.z-previousGravity.z)>4)accelerate();
-   previousGravity={x:gravity.x,y:gravity.y,z:gravity.z};
-  }
- }
- function orientation({beta,gamma}){
-  if(!Number.isFinite(beta)||!Number.isFinite(gamma))return;
-  if(previousAngle&&Math.abs(beta-previousAngle.beta)+Math.abs(gamma-previousAngle.gamma)>6)accelerate();
-  previousAngle={beta,gamma};
- }
+ let raf=0,closed=false,source=null,resolveReveal=null,exposure=null,expansion=null;
  let listening=false,swapped=false;
  function tick(now){
   if(closed)return;
@@ -186,19 +172,18 @@ export function developPrint(snapshot){
   if(age<bleachMs){film.style.opacity=String(Math.max(0,1-age/bleachMs))}
   else{
    if(!listening){
-    listening=true;film.style.opacity='0';hint.textContent='輕輕搖一搖部手機，加快顯影。';
-    window.addEventListener('devicemotion',motion);window.addEventListener('deviceorientation',orientation);
+    listening=true;film.style.opacity='0';hint.textContent=shakePrompt;exposure=exposureClock(start+bleachMs,bleachMs);
    }
    if(source){
     if(!swapped){film.width=source.width;film.height=source.height;g.drawImage(source,0,0);swapped=true}
-    const t=Math.min(1,(age-bleachMs+boost)/1550);
+    const t=exposure.fraction(now);
     film.style.opacity=String(t*t*(3-2*t));
     if(t===1){raf=requestAnimationFrame(expand);return}
    }
   }
   raf=requestAnimationFrame(tick);
  }
- function stop(){cancelAnimationFrame(raf);window.removeEventListener('devicemotion',motion);window.removeEventListener('deviceorientation',orientation)}
+ function stop(){cancelAnimationFrame(raf);exposure?.close()}
  function expand(){
   if(closed)return;
   stop();

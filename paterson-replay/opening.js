@@ -44,5 +44,5 @@ export function settledFloat(page,age){
  return 4*Math.sin(elapsed*(2*Math.PI/4400))*ramp(elapsed,0,850);
 }
 export function artworkURL(url){
- return /^(?:\.\/)?art\//.test(url)?url+'?v=8.9':url;
+ return /^(?:\.\/)?art\//.test(url)?url+'?v=9.0':url;
 }

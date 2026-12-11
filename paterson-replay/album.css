@@ -1,5 +1,4 @@
-@font-face{font-family:"Recap Latin";src:local("Spotify Mix Variable"),local("SpotifyMixVariable"),local("Spotify Mix Regular"),local("SpotifyMix-Regular"),local("Spotify Mix"),url("vendor/recap-latin.woff") format("woff");font-weight:100 599;font-display:swap;unicode-range:U+0020-00FF}
-@font-face{font-family:"Recap Latin";src:local("Spotify Mix Variable"),local("SpotifyMixVariable"),local("Spotify Mix Bold"),local("SpotifyMix-Bold"),url("vendor/recap-latin.woff") format("woff");font-weight:600 1000;font-display:swap;unicode-range:U+0020-00FF}
+@font-face{font-family:"Recap Latin";src:url("vendor/zalando-latin.ttf") format("truetype");font-weight:200 900;font-display:swap;unicode-range:U+0020-00FF}
 *{box-sizing:border-box}html{background:#17151b}body{--ink:#faf8eb;--signal:#d8ff61;margin:0;background:#17151b;color:var(--ink);font-family:"Recap Latin","Helvetica Neue","PingFang HK","PingFang TC",sans-serif;-webkit-tap-highlight-color:transparent}button,label{font:inherit}button{cursor:pointer;color:inherit}button:focus-visible,label:focus-within{outline:3px solid #b0f58b;outline-offset:3px}[hidden]{display:none!important}.inkfield,.stage{position:fixed;inset:0;overflow:hidden;pointer-events:none}.inkfield{background:#1e1522}.stage{z-index:1}.stage canvas,.stage>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.stage>img{width:auto;height:auto}
 main{position:relative;z-index:2;max-width:1660px;margin:auto;min-height:100svh;height:100svh;display:grid;grid-template-columns:1fr;grid-template-rows:auto 2px minmax(150px,1fr) auto auto;grid-template-areas:"head" "meter" "art" "copy" "foot";padding:max(14px,env(safe-area-inset-top)) clamp(17px,4vw,65px) max(12px,env(safe-area-inset-bottom));gap:10px;touch-action:pan-y}
 header,.drawer-head,footer,.actions{display:flex;align-items:center;justify-content:space-between;gap:9px}header{grid-area:head}.brand{display:flex;align-items:center;gap:.38em;font-weight:850;font-size:clamp(15px,1.6vw,23px);letter-spacing:-.04em}.brand i{height:1.08em;width:1.5em;background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px);transform:skew(-12deg)}.brand em{opacity:.48}.pill,.actions button,.shutter{border:1px solid #fff8;background:#211c29b8;color:#fffbee;padding:8px 14px;border-radius:99px;font-weight:750;font-size:14px}.meter{grid-area:meter;background:#ffffff3b}.meter i{display:block;background:var(--signal);height:100%;width:var(--percent,8%);transition:width .45s}#stageWrap{grid-area:art;min-width:0;min-height:0}
@@ -37,13 +36,13 @@ html,body,main{overflow-x:clip}
 @media(min-width:760px){#grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .screening,.camera-mode #ending{position:fixed;inset:0;display:grid;place-items:center;width:100%;height:100svh;max-height:none;z-index:4;margin:0;padding:0}
 .screening .library-head{position:absolute;inset:0 0 auto;z-index:2}
-.movie-frame,#ending #mixCanvas{display:block;position:relative;width:min(100vw,80svh);aspect-ratio:1;max-height:none}
-.movie-frame{background:#16111e}.movie-frame video,.movie-frame canvas{width:100%;height:100%;max-height:none!important;object-fit:contain}
+.movie-frame,#ending #mixCanvas{display:block;position:relative;width:100%;height:100%;max-height:none;object-fit:cover;object-position:50% 22%}
+.movie-frame{background:#16111e}.movie-frame video,.movie-frame canvas{width:100%;height:100%;max-height:none!important;object-fit:cover;object-position:50% 22%}
 #playClip,#historyPlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2}
 #historyStatus,#mixStatus{position:absolute;left:14px;right:14px;bottom:3svh;text-align:center}
 body[data-page="12"] #player>header,body[data-page="12"] .meter{visibility:hidden}
 body[data-page="11"] #viewfinder{position:static}body[data-page="11"] #shutter,body[data-page="11"] #retry{position:fixed;bottom:max(28px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%)}body[data-page="11"] #cameraStatus{position:fixed;bottom:65px;left:0;right:0;text-align:center}
-@media(max-height:480px){.movie-frame,#ending #mixCanvas{width:min(100vw,86svh)}}
+#historyClip{object-fit:cover;object-position:50% 22%}
 
 body:is([data-page="14"],[data-page="15"]) .stage{visibility:hidden}
 
@@ -82,8 +81,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .event-poster{position:fixed;z-index:0;inset:0;pointer-events:none;display:none;text-align:center;color:#fff5e6;text-shadow:none}
 body[data-page="0"] .event-poster{display:block}
 body[data-page="0"] #copy,body[data-page="10"] #copy :is(#meta,h1){display:none}
-@font-face{font-family:Paterson Event;src:url("vendor/event-display.ttf") format("truetype");font-weight:900;font-display:block}
-.event-poster .event-name,.event-poster h1{position:absolute;left:0;right:0;width:100%;max-width:none;margin:0;font-family:"Paterson Event","PingFang HK",sans-serif;font-weight:900;font-style:normal;line-height:1;white-space:nowrap}
+@font-face{font-family:Paterson Event;src:url("type-sampler/fonts/B.ttf") format("truetype");font-weight:400;font-display:block}
+.event-poster .event-name,.event-poster h1{position:absolute;left:0;right:0;width:100%;max-width:none;margin:0;font-family:"Paterson Event","PingFang HK",sans-serif;font-weight:400;font-style:normal;line-height:1;white-space:nowrap}
 .event-poster .event-name{top:13%;font-size:clamp(44px,min(18vw,11svh),124px);letter-spacing:.04em}
 .event-poster h1{top:24%;font-size:clamp(44px,min(17.5vw,11.5svh),134px);letter-spacing:-.035em}
 .event-date{position:absolute;bottom:10%;width:100%;font:900 clamp(36px,min(11.5vw,9vh),99px)/1 "Recap Latin",Arial,sans-serif;letter-spacing:-.06em}
@@ -100,7 +99,7 @@ body[data-page="0"] #copy,body[data-page="10"] #copy :is(#meta,h1){display:none}
  body[data-page="13"] #result{grid-column:1;grid-row:3;align-self:center}
 }
 
-.baked.coated-print:has(.baked-photo:not([hidden]))::before{content:"";position:absolute;z-index:1;pointer-events:none;left:5.4%;top:6.5%;width:89.2%;height:71.4%;background:linear-gradient(120deg,transparent 35%,#e9f4ff2f 48%,transparent 59%);background-size:200% 100%;background-position:var(--film-glint,50%) center}
+.baked.coated-print:has(.baked-photo:not([hidden]))::before{content:"";position:absolute;z-index:1;pointer-events:none;left:5.4%;top:6.5%;width:89.2%;height:71.4%;background-image:url("art/film-scuffs.webp"),linear-gradient(120deg,transparent 35%,#e9f4ff2f 48%,transparent 59%);background-size:100% 100%,200% 100%;opacity:.55;background-position:center,var(--film-glint,50%) center}
 @media(min-width:760px) and (max-height:520px) and (orientation:landscape){
  body:not(.camera-mode) main{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 2px minmax(0,1fr) auto;grid-template-areas:"head head" "meter meter" "copy art" "foot foot"}
  body:not(.camera-mode) #copy{grid-area:copy;justify-self:stretch;width:100%;min-width:0;max-width:none;text-align:left;align-self:center}
@@ -113,7 +112,7 @@ body[data-page="0"] #copy,body[data-page="10"] #copy :is(#meta,h1){display:none}
 #albumNote{margin:12px 0 18px;font-size:16px;line-height:1.5}
 
 /* The grid owns the baseline. Crossfades and playback status never resize the copy row. */
-#copy,.result-copy{padding-inline-end:clamp(12px,4vw,38px)}
+#copy,.result-copy{padding-inline-end:var(--copy-inset)}
 #copy .music{position:absolute;bottom:100%;left:0;margin:0}
 #copy .music button{font-size:13px}
 #resultStatus{position:absolute;bottom:100%;left:0;right:0;margin:0}
@@ -137,7 +136,12 @@ body[data-page="0"] #copy,body[data-page="10"] #copy :is(#meta,h1){display:none}
 #copy h1 span{-webkit-text-stroke:0}
 .event-name,.event-date,.library-body h2{color:var(--scene-title,var(--ink))}
 
-body[data-page="10"] #copy{justify-self:stretch;text-align:center;padding-inline:clamp(12px,4vw,38px)}
+body[data-page="10"] #copy{justify-self:stretch;text-align:center;padding-inline:var(--copy-inset)}
 body[data-page="10"] #copy .lines p{max-width:35em;margin-inline:auto;text-wrap:balance}
 body[data-page="10"] #cameraCue{display:block;width:fit-content;margin:clamp(16px,2.5svh,26px) auto 0}
-#result .result-copy{padding-inline:clamp(12px,4vw,38px)}
+#result .result-copy{padding-inline:var(--copy-inset)}
+
+#player{--copy-inset:clamp(24px,8vw,76px)}
+@media(max-width:759px),(max-aspect-ratio:1/1){
+ #player{--copy-inset:calc(clamp(24px,8vw,76px) + max(clamp(17px,4vw,65px),env(safe-area-inset-right)))}
+}

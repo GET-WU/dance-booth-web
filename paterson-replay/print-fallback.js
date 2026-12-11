@@ -1,6 +1,6 @@
 // Use the projections of the real models on phones that can only display the baked renders.
-import {artworkURL} from './opening.js?v=8.4';
-let layouts;
+import {artworkURL} from './opening.js?v=8.6';
+let layouts,wear;
 function image(url){return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=artworkURL(url)})}
 function polygon(path,corners){
  path.moveTo(...corners[0]);
@@ -20,6 +20,7 @@ function projectPhoto(picture,quadrilateral,gloss){
  const ctx=image.getContext('2d',{willReadFrequently:true}),side=Math.min(picture.naturalWidth,picture.naturalHeight);
  ctx.drawImage(picture,(picture.naturalWidth-side)/2,(picture.naturalHeight-side)/2,side,side,0,0,720,720);
  if(gloss){
+  ctx.globalAlpha=.32;ctx.drawImage(gloss,0,0,720,720);ctx.globalAlpha=1;
   const strip=ctx.createLinearGradient(0,720,720,0);
   for(const [at,alpha] of [[0,0],[.34,0],[.50,.16],[.64,.03],[1,0]])strip.addColorStop(at,'rgba(235,245,255,'+alpha+')');
   ctx.fillStyle=strip;ctx.fillRect(0,0,720,720);
@@ -60,7 +61,7 @@ export async function compositePrints(page,photos){
    if(!photos[card.track])continue;
    const picture=await image(photos[card.track]);g.save();
    for(const above of cards.slice(i+1)){const mask=new Path2D();mask.rect(0,0,1,1);polygon(mask,above.border);g.clip(mask,'evenodd')}
-   g.drawImage(projectPhoto(picture,card.face,card.track>1),0,0,1,1);g.restore();
+   g.drawImage(projectPhoto(picture,card.face,card.track>1?await (wear??=image('art/film-scuffs.webp')):null),0,0,1,1);g.restore();
  }
  if((page===5||page===7)&&photos[page-2]){
   const front=await image(page===5?'art/carousel-front.webp':'art/gold-front.webp');

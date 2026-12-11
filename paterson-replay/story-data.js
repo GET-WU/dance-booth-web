@@ -18,7 +18,7 @@ export const story = {
     },
     {
       "track": 2,
-      "title": "百得新街估歌仔",
+      "title": "百德新街估歌仔",
       "date": "09.05",
       "song": "林家謙《一人之境》",
       "lines": [

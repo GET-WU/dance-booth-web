@@ -20,6 +20,37 @@ export function snapshot(video){
  return c.toDataURL('image/jpeg',.9);
 }
 const loadImage=url=>new Promise((ok,fail)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=fail;im.src=url});
+// Only the camera flow downloads the segmentation runtime.
+export const defaultClip='encore.mp4?v=8.6';
+const headTools=()=>import('./head-cut.js');
+let trackPromise;
+function loadTrack(){
+ return trackPromise ||= fetch(new URL('./head-track.json',import.meta.url)).then(response=>{
+  if(!response.ok)throw Error('未能讀取舞步位置。');
+  return response.json();
+ }).catch(error=>{trackPromise=null;throw error});
+}
+export function warmFinale(video,source){
+ prepareClip(video,source);
+ if(source===defaultClip)Promise.all([headTools().then(m=>m.warmHead()),loadTrack()]).catch(()=>{});
+}
+export async function headRecipe(photo){
+ const [image,tools,track]=await Promise.all([loadImage(photo),headTools(),loadTrack()]);
+ const head=await tools.cutHead(image);
+ return {head:head.toDataURL('image/png'),track};
+}
+function drawHead(g,head,track,time,w,h){
+ const position=Math.min(track.poses.length-1,Math.max(0,(time-track.start)*track.fps));
+ const index=Math.floor(position),a=track.poses[index],b=track.poses[Math.min(index+1,track.poses.length-1)];
+ const lerp=i=>a[i]+(b[i]-a[i])*(position-index);
+ const height=Math.max(lerp(3)*h/track.height,lerp(2)*w/track.width*head.height/head.width);
+ const width=height*head.width/head.height;
+ g.save();
+ g.translate(lerp(0)*w/track.width,lerp(1)*h/track.height);
+ g.rotate(lerp(4)*Math.PI/180);
+ g.drawImage(head,-width/2,-height/2,width,height);
+ g.restore();
+}
 let ctx,sourceNode,output;
 export function primeAudio(video){try{
  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
@@ -35,7 +66,7 @@ export function prepareClip(video,url){
  video.preload='auto';video.loop=false;video.src=url;video.load();
 }
 // Play the composition while recording its pixels. Browsers without an encoder keep the source and edit recipe.
-export async function compose({canvas,video,photo,source,record=true,onBlocked,signal}){
+export async function compose({canvas,video,photo,source,recipe=null,record=true,onBlocked,signal}){
  const objectUrl=source instanceof Blob?URL.createObjectURL(source):null;
  const url=objectUrl||source;
  prepareClip(video,url);video.muted=false;
@@ -45,18 +76,22 @@ export async function compose({canvas,video,photo,source,record=true,onBlocked,s
  signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
  const until=p=>Promise.race([p,cancelled]);
  try{
-  const pic=await until(loadImage(photo));
+  const pic=await until(loadImage(recipe?.head||photo));
   const done=new Promise((ok,fail)=>{video.onended=ok;video.onerror=()=>fail(Error('片尾播放中斷'))});
   done.catch(()=>{});
   try{await until(video.play())}catch(e){
    if(e.name!=='NotAllowedError')throw e;
    await until(new Promise((ok,fail)=>{advance=()=>video.play().then(ok,fail);onBlocked(advance)}));
   }
-  const w=720,h=720;
+  // Old gallery recipes were explicitly framed in a square.
+  const legacy=!record&&!recipe;
+  const w=legacy?720:video.videoWidth,h=legacy?720:video.videoHeight;
+  if(!w||!h)throw Error('讀唔到影片尺寸。');
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   const g=canvas.getContext('2d');
   function paint(){
    fit(g,video,w,h);
+   if(recipe?.head){drawHead(g,pic,recipe.track,video.currentTime,w,h);return}
    const size=w*.225;g.save();g.translate(w-size*.69,h-size*.78);g.rotate(-.065);
    g.fillStyle='#fff7df';g.fillRect(-size*.55,-size*.55,size*1.1,size*1.19);
    g.drawImage(pic,-size*.5,-size*.5,size,size);g.restore();
@@ -65,8 +100,8 @@ export async function compose({canvas,video,photo,source,record=true,onBlocked,s
   if(record&&canvas.captureStream&&window.MediaRecorder){try{
    stream=canvas.captureStream(30);
    if(output)for(const t of output.stream.getAudioTracks())stream.addTrack(t.clone());
-   const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/mp4'].find(v=>MediaRecorder.isTypeSupported(v));
-   recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:2400000}:undefined);
+   const mime=['video/mp4','video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus'].find(v=>MediaRecorder.isTypeSupported(v));
+   recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:5000000}:undefined);
    const chunks=[];encoded=new Promise(ok=>{recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onerror=()=>ok(null);recorder.onstop=()=>ok(chunks.length?new Blob(chunks,{type:recorder.mimeType}):null)});
    recorder.start(250);
   }catch{recorder=null}}
@@ -76,7 +111,7 @@ export async function compose({canvas,video,photo,source,record=true,onBlocked,s
   if(record&&!movie){
    recipeSource=source instanceof Blob?source:await fetch(url).then(r=>{if(!r.ok)throw Error('片尾素材讀取失敗');return r.blob()});
   }
-  return {id:crypto.randomUUID(),created:Date.now(),photo,movie,source:recipeSource};
+  return {id:crypto.randomUUID(),created:Date.now(),photo,movie,source:recipeSource,recipe:movie?null:(recipe||{native:true})};
  }finally{
   signal?.removeEventListener('abort',abort);cancelAnimationFrame(raf);if(recorder?.state==='recording')recorder.stop();stream?.getTracks().forEach(t=>t.stop());
   video.onended=null;video.onerror=null;video.pause();video.removeAttribute('src');video.load();if(objectUrl)URL.revokeObjectURL(objectUrl);

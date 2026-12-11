@@ -29,3 +29,7 @@ export const memoryGrid=[
  [-2.04,.94,.055],[0,1.32,-.045],[2.02,.73,-.075],
  [-2.11,-1.31,-.055],[-.08,-.99,.045],[1.97,-1.55,-.035]
 ];
+
+export function artworkURL(url){
+ return /^(?:\.\/)?art\//.test(url)?url+'?v=8.1':url;
+}

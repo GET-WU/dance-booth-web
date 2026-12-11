@@ -1,6 +1,7 @@
 // Use the projections of the real models on phones that can only display the baked renders.
+import {artworkURL} from './opening.js?v=8.1';
 let layouts;
-function image(url){return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=url})}
+function image(url){return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=artworkURL(url)})}
 function polygon(path,corners){
  path.moveTo(...corners[0]);
  corners.slice(1).forEach(p=>path.lineTo(...p));
@@ -50,7 +51,7 @@ function insetAt(g,picture,x,y,r){
  g.drawImage(memoryInset(picture),x-r,y-r,2*r,2*r);g.restore();
 }
 export async function compositePrints(page,photos){
- layouts??=fetch('./art/photo-layout.json').then(r=>r.json());
+ layouts??=fetch(artworkURL('./art/photo-layout.json')).then(r=>r.json());
  const cards=(await layouts)[page]||[];
  const base=await image('art/still-'+page+'.webp');
  const canvas=document.createElement('canvas');canvas.width=canvas.height=720;

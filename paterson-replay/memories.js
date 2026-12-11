@@ -158,27 +158,25 @@ export async function compose({canvas,video,photo,source,recipe=null,record=true
 
 // Keep the original snapshot only until the emulsion turns white. Develop the
 // paused composition at time zero, then expand that same raster into the player.
-export function developPrint(snapshot){
+export function developPrint(snapshot,print){
  const panel=document.getElementById('proof'),ending=document.getElementById('ending');
- const film=document.getElementById('proofPhoto'),hint=document.getElementById('shakeHint');
- const g=film.getContext('2d'),start=performance.now(),bleachMs=320;
- film.width=snapshot.width;film.height=snapshot.height;g.drawImage(snapshot,0,0);
- film.style.opacity='1';film.style.filter='';panel.hidden=false;ending.classList.add('proof-active');hint.textContent='';
+ const hint=document.getElementById('shakeHint'),start=performance.now(),bleachMs=320;
+ print.showFilm(snapshot);print.developPhoto({opacity:1,brightness:1});
+ panel.hidden=false;ending.classList.add('proof-active');hint.textContent='';
  let raf=0,closed=false,source=null,resolveReveal=null,exposure=null,expansion=null;
  let listening=false,swapped=false;
  function tick(now){
   if(closed)return;
   const age=now-start;
-  if(age<bleachMs){film.style.opacity=String(Math.max(0,1-age/bleachMs))}
+  if(age<bleachMs){print.developPhoto({opacity:Math.max(0,1-age/bleachMs),brightness:1})}
   else{
    if(!listening){
-    listening=true;film.style.opacity='0';hint.textContent=shakePrompt;exposure=exposureClock(start+bleachMs,bleachMs);
+    listening=true;print.developPhoto({opacity:0,brightness:1});hint.textContent=shakePrompt;exposure=exposureClock(start+bleachMs,bleachMs);
    }
    if(source){
-    if(!swapped){film.width=source.width;film.height=source.height;g.drawImage(source,0,0);swapped=true}
+    if(!swapped){print.showFilm(source);swapped=true}
     const t=exposure.fraction(now);
-    const {opacity,brightness}=printExposure(t);
-    film.style.opacity=String(opacity);film.style.filter=t===1?'':'brightness('+brightness+')';
+    print.developPhoto(printExposure(t));
     if(t===1){raf=requestAnimationFrame(expand);return}
    }
   }
@@ -188,7 +186,7 @@ export function developPrint(snapshot){
  function expand(){
   if(closed)return;
   stop();
-  const from=film.getBoundingClientRect(),to=ending.getBoundingClientRect();
+  const from=print.imageWindow(),to=ending.getBoundingClientRect();
   ending.classList.add('proof-expand');
   const box=(left,top,width,height)=>({left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
   expansion=source.animate([box(from.left-to.left,from.top-to.top,from.width,from.height),box(0,0,to.width,to.height)],
@@ -198,7 +196,7 @@ export function developPrint(snapshot){
  }
  function close(){
   if(closed)return;closed=true;stop();expansion?.cancel();resolveReveal?.();resolveReveal=null;
-  ending.classList.remove('proof-active','proof-expand','proof-manual');panel.hidden=true;film.style.filter='';film.width=film.height=1;
+  ending.classList.remove('proof-active','proof-expand','proof-manual');panel.hidden=true;
  }
  raf=requestAnimationFrame(tick);
  return {

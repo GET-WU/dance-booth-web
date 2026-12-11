@@ -74,6 +74,7 @@ export function gallery(host){
  function setPage(n,from=-1){
   development=null;
   origins=new Map(all.filter(m=>m.visible && page>=0).map(m=>[m,read(m)]));
+  if(from===12&&n===13)origins.delete(card);
   phaseAtEntry=casePhase;
   if(n===1&&from!==0)phaseAtEntry=from===2?.22:0;
   if(n===0&&from!==1)phaseAtEntry=0;
@@ -225,6 +226,15 @@ export function gallery(host){
   if(!video){setFeed(null);return}
   const m=new T.VideoTexture(video);m.colorSpace=T.SRGBColorSpace;crop(m,video.videoWidth,video.videoHeight);setFeed(m);
  }
+ // The same coated image plane holds the live feed, snapshot and first film frame.
+ function showFilm(canvas){
+  frameToken++;photoKey='';
+  const texture=new T.CanvasTexture(canvas);
+  texture.colorSpace=T.SRGBColorSpace;
+  crop(texture,canvas.width,canvas.height);
+  texture.offset.y=(1-texture.repeat.y)*.78;
+  setFeed(texture);
+ }
  const loader=new T.TextureLoader();
  function printPhoto(url){
   if(url&&photoKey===url)return;
@@ -256,5 +266,5 @@ export function gallery(host){
   if(page===1)return casePhase>=1;
   if(page===0&&source===1)return casePhase<=0&&(reduced||lastDraw-start>=710);
   return reduced||lastDraw-start>=entranceDuration(page)
- },rewindTo(value){rewind=value},exitPage(){leaving=performance.now()},render,photo,aim,cameraFeed,printPhoto,developPhoto(settings){development=settings}};
+ },rewindTo(value){rewind=value},exitPage(){leaving=performance.now()},render,photo,aim,cameraFeed,printPhoto,showFilm,developPhoto(settings){development=settings}};
 }

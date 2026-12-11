@@ -40,11 +40,37 @@ function selectHead(labels, w, h) {
   return selected;
 }
 
+// The gzip stream starts with the original byte count, then four byte lanes.
+ // Restore the existing model directly into its final buffer while inflating it.
+async function unpackModel(stream){
+ const reader=stream.pipeThrough(new DecompressionStream('gzip')).getReader();
+ const header=new Uint8Array(4);
+ let headerBytes=0,model,lane=0,index=0;
+ try{
+  for(;;){
+   const {done,value}=await reader.read();if(done)break;
+   let i=0;
+   if(!model){
+    const count=Math.min(4-headerBytes,value.length);
+    header.set(value.subarray(0,count),headerBytes);headerBytes+=count;i=count;
+    if(headerBytes<4)continue;
+    const length=new DataView(header.buffer).getUint32(0,true);
+    if(!length||length>32*1024*1024)throw Error('模型資料長度有誤。');
+    model=new Uint8Array(length);
+   }
+   for(;i<value.length;i++){
+    if(lane>=4)throw Error('模型資料過長。');
+    model[index]=value[i];index+=4;
+    if(index>=model.length)index=++lane;
+   }
+  }
+ }finally{reader.releaseLock()}
+ if(lane!==4)throw Error('模型資料未載入完整。');
+ return model;
+}
 async function modelBytes(report){
- // This is the same multiclass model, with its large float weights rounded to
- // half precision before gzip. Decompression yields a regular TFLite model.
  const compact=typeof DecompressionStream==='function'&&typeof TransformStream==='function';
- const path=compact?'./vendor/vision/head-lite.bin':'./vendor/vision/head.tflite';
+ const path=compact?'./vendor/vision/head-planes.bin':'./vendor/vision/head.tflite';
  const response=await fetch(new URL(path,import.meta.url));
  if(!response.ok)throw Error('未能載入顯影工具。');
  const total=Number(response.headers.get('content-length'));
@@ -56,9 +82,8 @@ async function modelBytes(report){
    if(total&&received-reported>=262144){report(.78*Math.min(1,received/total));reported=received}
   }}));
  }
- if(compact)stream=stream.pipeThrough(new DecompressionStream('gzip'));
- const data=await (stream?new Response(stream):response).arrayBuffer();
- report(.78);return new Uint8Array(data);
+ const data=compact?await unpackModel(stream):new Uint8Array(await (stream?new Response(stream):response).arrayBuffer());
+ report(.78);return data;
 }
 
 async function createSegmenter(report) {

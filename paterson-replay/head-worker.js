@@ -1,5 +1,5 @@
 // The bundled WASM loader uses importScripts, so the worker itself is classic.
-const engine=import('./head-cut.js?v=8.7');
+const engine=import('./head-cut.js?v=10.1');
 self.onmessage=async ({data:{id,image}})=>{
  try{
   const model=await engine;

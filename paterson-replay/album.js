@@ -1,7 +1,7 @@
 import {poseSettings} from './pose-settings.js?v=9.9';
 import {burstConfetti} from './confetti.js?v=9.4';
 import {mountTilt} from './tilt.js?v=9.3';
-import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=10.0';
+import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=10.1';
 import {artworkURL,entranceDuration} from './opening.js?v=9.9';
 import {mountFlowField} from './flow-field.js?v=9.5';
 import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt} from './scene-copy.js?v=9.4';
@@ -85,7 +85,7 @@ let finaleBurstPending=false;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let dateStart=null,dateFade=null;
 let finaleUrl='',takeHistory=[],shareFile=null,shareJob=null,memoryModule,captureTask=null;
-const memories=()=>memoryModule ||= import('./memories.js?v=9.5');
+const memories=()=>memoryModule ||= import('./memories.js?v=10.1');
 document.body.classList.toggle('guest',!!guest);
 let historyLoad;
 function loadHistory(){

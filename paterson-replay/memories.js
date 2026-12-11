@@ -23,7 +23,7 @@ export function captureFrame(video){
 const loadImage=url=>new Promise((ok,fail)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=fail;im.src=url});
 // Only the camera flow downloads the segmentation runtime.
 export const defaultClip='encore.mp4?v=8.6';
-const headTools=()=>import('./head-client.js?v=8.7');
+const headTools=()=>import('./head-client.js?v=10.1');
 let trackPromise;
 function loadTrack(){
  return trackPromise ||= fetch(new URL('./head-track.json',import.meta.url)).then(response=>{

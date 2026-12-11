@@ -1,7 +1,8 @@
 import {poseSettings} from './pose-settings.js?v=9.9';
 import {burstConfetti} from './confetti.js?v=9.4';
 import {mountTilt} from './tilt.js?v=9.3';
-import {artworkURL} from './opening.js?v=9.9';
+import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=10.0';
+import {artworkURL,entranceDuration} from './opening.js?v=9.9';
 import {mountFlowField} from './flow-field.js?v=9.5';
 import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt} from './scene-copy.js?v=9.4';
 import {story} from './story-data.js?v=9.4';
@@ -18,7 +19,7 @@ function showToast(scene,text){
  clearToast();$('toast').textContent=text;$('toast').hidden=false;
  toastTimer=setTimeout(clearToast,2600);
 }
-const audio=$('song'),cam=$('camera'),clip=$('encore');
+const cam=$('camera'),clip=$('encore');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pages=[
  {title:'',meta:'',lines:[]},
@@ -34,7 +35,13 @@ const guest=window.PATERSON_SHARED||null;
 const editing=!guest&&new URLSearchParams(location.search).get('layout')==='1';
 const poses=poseSettings();
 if(editing){document.body.classList.add('pose-edit');$('player').inert=true}
-const photos={...guest?.photos},songs={...guest?.songs};
+const photos={...guest?.photos},songs=guest?{...guest.songs}:{...albumMusic};
+const music=editing?null:createSoundtrack();
+function cuePage(n,duration){
+ const track=sceneSong(n,mode);
+ const next=track!==null&&track<6?songs[track+1]:null;
+ music?.cue(songs[track]||null,duration,next);
+}
 const dateLabels=[];
 for(let day=Date.UTC(2026,11,19);day>=Date.UTC(2026,7,10);day-=86400000){
  const iso=new Date(day).toISOString();dateLabels.push(iso.slice(5,7)+'.'+iso.slice(8,10));
@@ -110,7 +117,9 @@ function stopCamera(){
  if(live){controller?.cameraFeed(null);live.getTracks().forEach(t=>t.stop());live=null}
  cam.pause();cam.srcObject=null;
 }
-function stopAudio(){audio.pause();audio.removeAttribute('src');audio.load()}
+clip.addEventListener('ended',()=>{
+ if(page===12&&captureTask)cuePage(13,1250);
+});
 function renderStill(n){const img=$('fallback');if(controller||n===0||n===8||n>11){img.hidden=true;return}
  const z=$('stageWrap').getBoundingClientRect(),size=Math.min(z.width,z.height)*(n===6?1.25:1);
  Object.assign(img.style,{width:size+'px',height:size+'px',left:(z.left+(z.width-size)/2)+'px',top:(z.top+(z.height-size)/2)+'px'});
@@ -145,7 +154,8 @@ function setPage(n,from=-1){
  finaleBurstPending=n===13&&from!==14&&!reduced;
  clearToast();$('replayHint').textContent='';
  epoch++;busy=false;clock=0;prevTime=performance.now();
- if(n!==11)stopCamera();stopAudio();
+ if(n!==11)stopCamera();
+ cuePage(n,n===12||n===15||n===11&&mode==='retake'?0:entranceDuration(n));
  if(n!==12&&pendingShot)clearReview();
  if(n!==12&&proof){captureTask?.abort();proof.close();proof=null}
  page=n;document.body.dataset.page=n;
@@ -170,11 +180,7 @@ function setPage(n,from=-1){
  if(!editing&&n===10&&!guest&&mode==='first')memories().then(m=>{if(page===10&&mode==='first')m.warmFinale(clip,finaleUrl||m.defaultClip)});
  const item=pages[n];
  if(item){heading(item,n);$('meta').textContent=item.meta;$('lines').replaceChildren(...item.lines.map(para));$('media').replaceChildren();
-   if(item.song&&songs[n-2]){
-     audio.src=songs[n-2];audio.play().catch(()=>{
-       if(page!==n)return;const play=document.createElement('button');play.textContent='撳呢度開聲';play.onclick=()=>audio.play().then(()=>play.remove()).catch(()=>{});$('media').append(play);
-     });
-   }
+
  }
  if(n===13){
    $('restart').textContent=guest?'重播':'重溫';
@@ -190,10 +196,15 @@ function setPage(n,from=-1){
  renderStill(n);window.scrollTo(0,0);
  revealCopy(n===2?null:textAt(n));
 }
-function afterTextExit(action){
+function afterTextExit(action,destination){
  if(busy)return;
  const text=(page>=0&&page<=10&&page!==2)||page===13?textAt(page):null;
  const fade=fadeCopy(text,page===13?360:210);
+ if(destination!==undefined){
+  const exit=fade?(page===13?360:210):0;
+  const entrance=reduced||destination===11&&mode==='retake'?0:entranceDuration(destination);
+  cuePage(destination,exit+entrance);
+ }
  if(!fade){action();return}
  busy=true;syncAdvance();const stamp=epoch;
  fade.finished.then(()=>{
@@ -203,10 +214,10 @@ function afterTextExit(action){
 }
 function navigate(n){
  if(n<0||n>10||busy||n===page)return;
- afterTextExit(()=>setPage(n,page));
+ afterTextExit(()=>setPage(n,page),n);
 }
 function pause(ms){return new Promise(ok=>setTimeout(ok,ms))}
-function cameraRetry(){stopCamera();$('retry').hidden=false;$('shutter').hidden=true;showToast('camera-unavailable','未能開啟鏡頭，撳「開相機」再試。')}
+function cameraRetry(){stopCamera();cuePage(11,250);$('retry').hidden=false;$('shutter').hidden=true;showToast('camera-unavailable','未能開啟鏡頭，撳「開相機」再試。')}
 async function takePicture(){
  if(!live||!cam.videoWidth||page!==11||captureTask)return;
  $('shutter').hidden=true;
@@ -294,9 +305,10 @@ async function cameraEntry(){
    await pause(reduced?0:960);
    if(id!==askId||page!==11||document.hidden)return;
    if(guest||mode==='replay'){
+     music?.cue(null,reduced?0:220);
      $('player').classList.add('shutter-close');await pause(reduced?0:220);
      $('player').classList.remove('shutter-close');if(id!==askId)return;
-     controller?.printPhoto(latest.photo);$('stillFrame').src=latest.photo;$('stillFrame').hidden=false;
+     music?.cue(null,0);controller?.printPhoto(latest.photo);$('stillFrame').src=latest.photo;$('stillFrame').hidden=false;
      $('replayHint').textContent=shakePrompt;await developSavedPrint(settings=>controller?.developPhoto(settings),()=>id===askId&&page===11);
      if(id===askId&&page===11)setPage(13,11);return;
    }
@@ -311,7 +323,10 @@ async function cameraEntry(){
    live=stream;cam.srcObject=stream;await cam.play();if(id!==askId)return;
    controller?.cameraFeed(cam);
    if(mode==='retake')$('shutter').hidden=false;
-   else cutTimer=setTimeout(()=>{if(id===askId&&page===11&&!cam.paused)takePicture()},firstCaptureDelayMs);
+   else{
+    music?.cue(null,firstCaptureDelayMs);
+    cutTimer=setTimeout(()=>{if(id===askId&&page===11&&!cam.paused)takePicture()},firstCaptureDelayMs);
+   }
  }catch{if(id===askId&&!guest)cameraRetry()}finally{if(id===askId)waiting=false}
 }
 function canAdvance(){
@@ -321,12 +336,12 @@ function syncAdvance(){
  const disabled=!canAdvance();
  if($('advance').disabled!==disabled){$('advance').disabled=disabled;$('cameraCue').disabled=disabled}
 }
-function advance(){if(!canAdvance())return;if(page===10){if(!guest)memories().then(m=>m.primeAudio(clip));afterTextExit(cameraEntry);return}if(page>=0&&page<10&&page!==2)navigate(page+1)}
-function previous(){if(busy)return;if(page===14||page===15){libraryBack();return}if(page===12&&pendingShot){if(latest)setPage(13,12);else{mode='first';setPage(10,12)}return}if(page===13){mode=guest?'guest':'replay';afterTextExit(()=>setPage(10,13));return}if(page===11){if(mode==='retake'&&latest){setPage(13,11);return}if(!guest&&!latest)mode='first';setPage(10,11);return}if(page>0&&page<=10&&canAdvance())navigate(page-1)}
+function advance(){if(!canAdvance())return;if(page===10){if(!guest)memories().then(m=>m.primeAudio(clip));afterTextExit(cameraEntry,11);return}if(page>=0&&page<10&&page!==2)navigate(page+1)}
+function previous(){if(busy)return;if(page===14||page===15){libraryBack();return}if(page===12&&pendingShot){if(latest)setPage(13,12);else{mode='first';setPage(10,12)}return}if(page===13){mode=guest?'guest':'replay';afterTextExit(()=>setPage(10,13),10);return}if(page===11){if(mode==='retake'&&latest){setPage(13,11);return}if(!guest&&!latest)mode='first';setPage(10,11);return}if(page>0&&page<=10&&canAdvance())navigate(page-1)}
 $('leaveRetake').onclick=previous;
 $('cameraCue').onclick=advance;$('advance').onclick=advance;$('retry').onclick=cameraEntry;$('shutter').onclick=takePicture;
-$('restart').onclick=()=>{if(busy)return;mode=guest?'guest':'replay';afterTextExit(()=>setPage(0,13))};
-$('retake').onclick=()=>{if(guest||busy)return;mode='retake';memories().then(m=>m.primeAudio(clip));afterTextExit(()=>{controller?.printPhoto(null);cameraEntry()})};
+$('restart').onclick=()=>{if(busy)return;mode=guest?'guest':'replay';afterTextExit(()=>setPage(0,13),0)};
+$('retake').onclick=()=>{if(guest||busy)return;mode='retake';memories().then(m=>m.primeAudio(clip));afterTextExit(()=>{controller?.printPhoto(null);cameraEntry()},11)};
 $('share').onclick=async()=>{
  if(guest||page!==13||!latest)return;
  const id=latest.id,stamp=epoch;
@@ -335,7 +350,7 @@ $('share').onclick=async()=>{
   const job={id},input={photo:latest.photo,photos:{...photos},songs:{...songs}};
   shareJob=job;updateShareButton();
   try{
-   const {shareReplay}=await import('./share-replay.js?v=9.2');
+   const {shareReplay}=await import('./share-replay.js?v=10.0');
    const file=await shareReplay(input);
    if(shareJob!==job||latest?.id!==id)return;
    shareFile=file;shareFile.memoryId=id;
@@ -430,14 +445,14 @@ window.addEventListener('wheel',event=>{
  if(!wheelUsed&&Math.abs(wheelSum)>55){wheelUsed=true;if(wheelSum>0)advance();else previous()}
 },{passive:true});
 document.addEventListener('keydown',e=>{if(editing||drawer.open||e.repeat)return;if(page>=14 && (e.key==='Escape'||e.key==='ArrowLeft')){e.preventDefault();libraryBack();return}if(e.target.closest('button,input,video'))return;if(['ArrowRight','ArrowDown',' '].includes(e.key)){e.preventDefault();advance()}if(e.key==='ArrowLeft'||e.key==='ArrowUp'){e.preventDefault();previous()}});
-$('menu').onclick=()=>{if(busy)return;audio.pause();if(page===11&&!guest&&mode!=='replay')cameraRetry();drawer.showModal()};$('close').onclick=()=>drawer.close();drawer.addEventListener('close',()=>{prevTime=performance.now();if(audio.getAttribute('src'))audio.play().catch(()=>{})});
+$('menu').onclick=()=>{if(busy)return;music?.setPaused(true);if(page===11&&!guest&&mode!=='replay')cameraRetry();drawer.showModal()};$('close').onclick=()=>drawer.close();drawer.addEventListener('close',()=>{prevTime=performance.now();music?.setPaused(document.hidden)});
 [[0,'封面'],[1,'打開唱片盒'],...story.tracks.map(t=>[t.track+2,'0'+t.track+'　'+t.title]),[8,pages[8].title],[9,pages[9].title],[10,'06　炫彩記憶球']].forEach(([n,title])=>{const b=document.createElement('button');b.textContent=title;b.onclick=()=>{drawer.close();if(n!==page)navigate(n)};$('entries').append(b)});
 $('files').onchange=e=>{
  if(guest)return;let matched=0;for(const f of e.target.files){const match=f.name.match(/^0?([1-6])\.[^.]+$/);if(!match)continue;const n=Number(match[1]);let target;
  if(n===6&&f.type.startsWith('video/')){if(finaleUrl)URL.revokeObjectURL(finaleUrl);finaleUrl=URL.createObjectURL(f)}
  else{if(n>5)continue;if(f.type.startsWith('audio/'))target=songs;else if(f.type.startsWith('image/'))target=photos;else continue;
  if(target[n])URL.revokeObjectURL(target[n]);target[n]=URL.createObjectURL(f);if(target===photos)controller?.photo(n,target[n])}
- matched++}if(matched){shareFile=null;shareJob=null}e.target.value='';showToast(matched?'import-ready':'import-failed',matched?'已載入 '+matched+' 個素材。':'請檢查素材檔名。');if(page>=0&&page<=10){setPage(page);audio.pause()}
+ matched++}if(matched){shareFile=null;shareJob=null}e.target.value='';showToast(matched?'import-ready':'import-failed',matched?'已載入 '+matched+' 個素材。':'請檢查素材檔名。');if(page>=0&&page<=10){setPage(page);music?.setPaused(drawer.open||document.hidden)}
 };
 function tilt(x,y,direct=false){
  if(controller){controller.aim(x,y,direct);return}
@@ -446,18 +461,17 @@ function tilt(x,y,direct=false){
 if(!editing)mountTilt($('sensor'),showToast,tilt);
 window.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')tilt(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1)});
 document.addEventListener('visibilitychange',()=>{
- showing=!document.hidden;prevTime=performance.now();
+ showing=!document.hidden;prevTime=performance.now();music?.setPaused(!showing||drawer.open);
  if(!showing){
-   audio.pause();if(page!==12)clip.pause();
+   if(page!==12)clip.pause();
    if(page===11){
      if(guest||mode==='replay'){askId++;waiting=false;$('player').classList.remove('shutter-close')}
      else cameraRetry();
    }
  }else if(page===11&&(guest||mode==='replay')&&!waiting){cameraEntry()}
- else if(!drawer.open&&audio.getAttribute('src'))audio.play().catch(()=>{});
 });
-window.addEventListener('pagehide',()=>{captureTask?.abort();proof?.close();stopCamera();audio.pause();clip.pause();if(page===15)endHistory()});
-window.addEventListener('pageshow',e=>{if(e.persisted&&page===12){setPage(latest?13:10,12)}else if(e.persisted&&page===15&&activeTake)playHistory(activeTake)});
+window.addEventListener('pagehide',()=>{captureTask?.abort();proof?.close();stopCamera();music?.setPaused(true);clip.pause();if(page===15)endHistory()});
+window.addEventListener('pageshow',e=>{if(e.persisted)music?.setPaused(document.hidden||drawer.open);if(e.persisted&&page===12){setPage(latest?13:10,12)}else if(e.persisted&&page===15&&activeTake)playHistory(activeTake)});
 function tick(now){
  if(editing){controller?.render(now);requestAnimationFrame(tick);return}
  const dt=Math.max(0,now-prevTime);prevTime=now;
@@ -486,7 +500,7 @@ const query=new URLSearchParams(location.search);
 const start=guest?0:query.get('scene')==='memory'?9:query.get('scene')==='06'?10:0;
 setPage(start);if(!editing&&!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);mountFlowField();requestAnimationFrame(tick);
 await document.fonts.load('800 18px "Recap Latin"','TRACK 06').catch(()=>{});
-try{const {gallery}=await import('./display.js?v=9.9');controller=gallery(stage,poses,editing);controller.setLayoutPage(page);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
+try{const {gallery}=await import('./display.js?v=10.0');controller=gallery(stage,poses,editing);controller.setLayoutPage(page);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
 catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=9.9');
  controller=flatGallery(stage,poses);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));$('fallback').hidden=true}
 

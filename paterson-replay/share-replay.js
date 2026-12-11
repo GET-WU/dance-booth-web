@@ -53,8 +53,8 @@ async function embeddedMedia(url) {
   return asData(await response.blob());
 }
 
-async function selectedTracks(values) {
-  const tracks = Object.entries(values || {}).filter(([id, url]) => /^[1-5]$/.test(id) && url);
+async function selectedTracks(values, ids) {
+  const tracks = Object.entries(values || {}).filter(([id, url]) => ids.test(id) && url);
   const entries = await Promise.all(tracks.map(async ([id, url]) => [id, await embeddedMedia(url)]));
   return Object.fromEntries(entries);
 }
@@ -168,7 +168,7 @@ export async function shareReplay({photo, photos, songs}) {
   entryNode.remove();
   const styleLinks = [...doc.querySelectorAll('link[rel="stylesheet"]')];
   const [mainPhoto, trackPhotos, trackSongs] = await Promise.all([
-    embeddedMedia(photo), selectedTracks(photos), selectedTracks(songs),
+    embeddedMedia(photo), selectedTracks(photos,/^[1-5]$/), selectedTracks(songs,/^[0-6]$/),
     collect(entry),
     ...styleLinks.map(async link => {
       const style = doc.createElement('style');

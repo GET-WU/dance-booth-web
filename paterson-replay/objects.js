@@ -428,8 +428,8 @@ function memoryBall(multicolour=false){
     float innerPhase=7.4*n.z-3.6*n.y+1.5*sin(3.5*n.x+time*.23)+time*.41;
     float outerPhase=9.6*n.y-2.7*n.x+2.6*sin(n.z*3.8+time*.18)-time*.37;
     float taper=.5+.5*sin(3.5*n.x+2.8*n.z-.31*time);
-    float thread=pow(.5+.5*cos(phase),mix(6.,31.,taper)),under=pow(.5+.5*cos(innerPhase),mix(5.,18.,1.-taper));
-    float filament=pow(.5+.5*cos(outerPhase),mix(16.,44.,.5+.5*cos(innerPhase*.48)));
+    float thread=pow(clamp(.5+.5*cos(phase),.00001,1.),mix(6.,31.,taper)),under=pow(clamp(.5+.5*cos(innerPhase),.00001,1.),mix(5.,18.,1.-taper));
+    float filament=pow(clamp(.5+.5*cos(outerPhase),.00001,1.),mix(16.,44.,.5+.5*cos(innerPhase*.48)));
     vec3 amber=vec3(.64,.17,.019),honey=vec3(1.,.86,.26);
     vec3 opalescent=mix(vec3(.94,.12,.28),vec3(.28,.055,.84),.5+.5*cos(innerPhase*.34+time*.16));
     light=mix(light,mix(amber,opalescent,colours),.38*(1.-thread)*(.4+.6*face));
@@ -448,7 +448,7 @@ function memoryBall(multicolour=false){
      vec3 seed=fract(sin(vec3(dot(id,vec3(12.1,71.7,31.4)),dot(id,vec3(54.3,17.1,62.7)),dot(id,vec3(83.2,49.7,15.1))))*4375.1);
      vec3 delta=abs(fract(grid)-(.25+.50*seed));
      float dust=(1.-smoothstep(.045,.28,length(delta*vec3(.86,1.14,.90))))*smoothstep(.28,.77,seed.y);
-     float twinkle=.40+.60*pow(.5+.5*sin(time*(1.0+seed.y)+seed.z*31.),3.);
+     float twinkle=.40+.60*pow(clamp(.5+.5*sin(time*(1.0+seed.y)+seed.z*31.),.00001,1.),3.);
      light=mix(light,mix(vec3(1.,.94,.60),vec3(1.,.85,.92),colours),dust*twinkle*.93);
      light+=vec3(.66,.38,.08)*dust*twinkle;
     }
@@ -517,7 +517,7 @@ export function makeDisplay(renderer){
      vec3 refl=reflect(-eye,normalize(normal));
      float band=dot(vSheet,vec2(2.2,1.6))+dot(refl,vec3(4.,2.,.6));
      vec3 nacre=.5+.5*cos(band+vec3(.25,2.35,4.45));
-     float glint=pow(.5+.5*cos(band*.85),4.);
+     float glint=pow(clamp(.5+.5*cos(band*.85),.00001,1.),4.);
      outgoingLight=mix(vec3(.94,.93,.91),.46+.54*nacre,.22+.46*glint);
      outgoingLight+=.07*glint;
      #include <opaque_fragment>`);

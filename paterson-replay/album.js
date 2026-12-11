@@ -277,6 +277,7 @@ async function frontCamera(){
  if(named){const identified=await acquire({deviceId:{exact:named.deviceId}});if(identified)return identified}
  return acquire({facingMode:{ideal:'user'}});
 }
+const firstCaptureDelayMs=800;
 async function cameraEntry(){
  if(waiting||busy||drawer.open)return;
  if(page!==11)setPage(11,page);
@@ -302,7 +303,7 @@ async function cameraEntry(){
    live=stream;cam.srcObject=stream;await cam.play();if(id!==askId)return;
    controller?.cameraFeed(cam);
    if(mode==='retake')$('shutter').hidden=false;
-   else cutTimer=setTimeout(()=>{if(id===askId&&page===11&&!cam.paused)takePicture()},1650);
+   else cutTimer=setTimeout(()=>{if(id===askId&&page===11&&!cam.paused)takePicture()},firstCaptureDelayMs);
  }catch{if(id===askId&&!guest)cameraRetry()}finally{if(id===askId)waiting=false}
 }
 function canAdvance(){

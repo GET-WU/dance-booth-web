@@ -15,10 +15,26 @@ function assetPath(reference, parent = 'index.html') {
   return url.pathname.slice(appRoot.pathname.length);
 }
 
-async function read(path) {
-  const response = await fetch(new URL(path, appRoot), {cache:'reload'});
-  if (!response.ok) throw new Error('未能讀取專輯素材：' + path);
-  return response;
+// Limit complete response bodies in flight, including fonts and model stills.
+function replayReader(){
+ let active=0;
+ const waiting=[];
+ return async path=>{
+  if(active>=4)await new Promise(resolve=>waiting.push(resolve));else active++;
+  try{
+   for(let attempt=0;attempt<2;attempt++){
+    try{
+     const response=await fetch(new URL(path,appRoot),{cache:'no-cache'});
+     if(response.ok)return await response.blob();
+     if(response.status!==408&&response.status!==429&&response.status<500)break;
+    }catch(error){if(attempt)throw new Error('未能讀取 '+path,{cause:error})}
+    if(!attempt)await new Promise(resolve=>setTimeout(resolve,250));
+   }
+   throw new Error('未能讀取專輯素材：'+path);
+  }finally{
+   if(waiting.length)waiting.shift()();else active--;
+  }
+ };
 }
 
 function asData(blob) {
@@ -85,9 +101,10 @@ function openOfflineAlbum() {
 // a fresh user gesture, or offer a normal download where HTML attachments are unsupported.
 export async function shareReplay({photo, photos, songs}) {
   if (!photo) throw new Error('影咗相先可以分享重溫版。');
+  const read=replayReader();
   const resources = new Map();
   function asset(path) {
-    if (!resources.has(path)) resources.set(path, read(path).then(r => r.blob()).then(asData));
+    if (!resources.has(path)) resources.set(path, read(path).then(asData));
     return resources.get(path);
   }
 

@@ -61,7 +61,7 @@ let proof=null,pendingShot=null;
 let finaleBurstPending=false;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let dateStart=null,dateFade=null;
-let finaleUrl='',takeHistory=[],shareFile=null,shareVersion=0,memoryModule,storageNotice='',captureTask=null;
+let finaleUrl='',takeHistory=[],shareFile=null,shareJob=null,memoryModule,storageNotice='',captureTask=null;
 const memories=()=>memoryModule ||= import('./memories.js?v=9.0');
 document.body.classList.toggle('guest',!!guest);
 let historyLoad;
@@ -106,13 +106,10 @@ function renderStill(n){const img=$('fallback');if(controller||n===0||n===8||n>1
    }).catch(()=>{});
  }
 }
-function prepareShare(){
- if(guest||!latest)return;
- if(shareFile&&shareFile.memoryId===latest.id)return;
- const revision=++shareVersion;shareFile=null;$('share').disabled=true;
- import('./share-replay.js?v=8.6').then(m=>m.shareReplay({photo:latest.photo,photos,songs})).then(file=>{
-   if(revision===shareVersion){shareFile=file;shareFile.memoryId=latest.id;$('share').disabled=false}
- }).catch(()=>{if(revision===shareVersion){$('share').disabled=false;$('resultStatus').textContent='未能準備重溫檔，撳分享可再試。'}});
+function updateShareButton(){
+ const preparing=!!shareJob&&shareJob.id===latest?.id;
+ $('share').disabled=preparing;
+ $('share').textContent=preparing?'準備緊…':'分享';
 }
 function textAt(n){
  if(n===2)return $('dateReel');
@@ -167,7 +164,7 @@ function setPage(n,from=-1){
    for(const id of ['retake','share','showGallery'])$(id).hidden=!!guest;
    $('resultStatus').textContent=storageNotice;
    if(latest)controller?.printPhoto(latest.photo);
-   prepareShare();
+   updateShareButton();
  }
  if(n<=10 && (from>10||n===0))controller?.printPhoto(null);
  $('cameraCue').hidden=n!==10||mode!=='first';controller?.setPage(n,from);renderStill(n);window.scrollTo(0,0);
@@ -311,10 +308,41 @@ $('cameraCue').onclick=advance;$('advance').onclick=advance;$('retry').onclick=c
 $('restart').onclick=()=>{if(busy)return;mode=guest?'guest':'replay';afterTextExit(()=>setPage(0,13))};
 $('retake').onclick=()=>{if(guest||busy)return;mode='retake';memories().then(m=>m.primeAudio(clip));afterTextExit(()=>{controller?.printPhoto(null);cameraEntry()})};
 $('share').onclick=async()=>{
- if(guest)return;if(!shareFile){prepareShare();return}
- try{if(navigator.canShare?.({files:[shareFile]}))await navigator.share({files:[shareFile],title:'百德新街二周目'});
- else{const url=URL.createObjectURL(shareFile),a=document.createElement('a');a.href=url;a.download=shareFile.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);$('resultStatus').textContent='已匯出可分享嘅重溫 HTML。'}}
- catch(e){if(e.name!=='AbortError')$('resultStatus').textContent='分享未完成，可以再試。'}
+ if(guest||page!==13||!latest)return;
+ const id=latest.id,stamp=epoch;
+ if(shareFile?.memoryId!==id){
+  if(shareJob?.id===id)return;
+  const job={id},input={photo:latest.photo,photos:{...photos},songs:{...songs}};
+  shareJob=job;updateShareButton();$('resultStatus').textContent='';
+  try{
+   const {shareReplay}=await import('./share-replay.js?v=9.2');
+   const file=await shareReplay(input);
+   if(shareJob!==job||latest?.id!==id)return;
+   shareFile=file;shareFile.memoryId=id;
+  }catch(error){
+   console.warn('重溫檔準備失敗',error);
+   if(shareJob===job&&page===13&&epoch===stamp)$('resultStatus').textContent='未能整好分享檔，撳「分享」再試。';
+   return;
+  }finally{
+   if(shareJob===job)shareJob=null;
+   if(page===13)updateShareButton();
+  }
+  if(page!==13||epoch!==stamp)return;
+  // Safari needs a fresh tap if the file took longer than a user gesture lasts.
+  if(navigator.userActivation&&!navigator.userActivation.isActive){
+   $('share').textContent='分享重溫檔';return;
+  }
+ }
+ $('resultStatus').textContent=storageNotice;
+ try{
+  if(navigator.canShare?.({files:[shareFile]})){
+   await navigator.share({files:[shareFile],title:'百德新街二周目'});
+  }else{
+   const url=URL.createObjectURL(shareFile),a=document.createElement('a');
+   a.href=url;a.download=shareFile.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   $('resultStatus').textContent='已匯出重溫檔。';
+  }
+ }catch(error){if(error.name!=='AbortError')$('resultStatus').textContent='分享檔已整好，撳「分享」再試。'}
 };
 let historyUrl='',historyRun=null,activeTake=null,libraryScroll=0;
 function endHistory(){
@@ -390,7 +418,7 @@ $('files').onchange=e=>{
  if(n===6&&f.type.startsWith('video/')){if(finaleUrl)URL.revokeObjectURL(finaleUrl);finaleUrl=URL.createObjectURL(f)}
  else{if(n>5)continue;if(f.type.startsWith('audio/'))target=songs;else if(f.type.startsWith('image/'))target=photos;else continue;
  if(target[n])URL.revokeObjectURL(target[n]);target[n]=URL.createObjectURL(f);if(target===photos)controller?.photo(n,target[n])}
- matched++}e.target.value='';$('fileStatus').textContent=matched?'已載入 '+matched+' 個素材。':'請檢查素材檔名。';if(page>=0&&page<=10){setPage(page);audio.pause()}
+ matched++}if(matched){shareFile=null;shareJob=null}e.target.value='';$('fileStatus').textContent=matched?'已載入 '+matched+' 個素材。':'請檢查素材檔名。';if(page>=0&&page<=10){setPage(page);audio.pause()}
 };
 function tilt(x,y,direct=false){
  if(controller){controller.aim(x,y,direct);return}

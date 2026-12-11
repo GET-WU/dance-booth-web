@@ -169,9 +169,6 @@ body[data-page="12"] .stage{visibility:hidden}
 
 .event-poster h1.event-heading{top:max(9svh,calc(env(safe-area-inset-top,0px) + 61px));left:0;right:0;width:100%;font-size:min(17.6vw,10svh,110px);line-height:.94;letter-spacing:normal}
 @media (max-height:630px) and (orientation:portrait){.event-poster h1.event-heading{font-size:min(17.6vw,9svh)}}
-@media (min-aspect-ratio: 3/2){
- .event-poster h1.event-heading{left:5%;right:auto;width:max-content;top:max(9svh,calc(env(safe-area-inset-top,0px) + 76px));font-size:min(7vw,10svh,110px)}
-}
 .event-heading span{display:block;width:max-content;margin-inline:auto}
 .event-heading span:first-child{font-size:125%}
 #copy h1,#copy h1 span,#result h2,.drawer-head h2,.library-body h2{font-family:"Paterson Event","PingFang HK","PingFang TC",sans-serif;font-weight:400;font-style:normal}

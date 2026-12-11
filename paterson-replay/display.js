@@ -84,7 +84,7 @@ export function gallery(host,settings,editing=false){
   }
  }
  let page=-1,source=-1,start=0,leaving=0,lastDraw=0,aimX=0,aimY=0,tx=0,ty=0;
- let origins=new Map(),w=1,h=1,zone;
+ let childOrigins=new Map(),origins=new Map(),w=1,h=1,zone;
  let directTilt=false;
  let casePhase=0,phaseAtEntry=0,rewind=0;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -115,9 +115,16 @@ export function gallery(host,settings,editing=false){
   const scale=1-z/camera.position.z;return pose(x*scale,y*scale,z,size*scale,rx,ry,rz);
  }
  function setPage(n,from=-1){
-  restoreLayout();
   development=null;
   origins=new Map(all.filter(m=>m.visible && page>=0).map(m=>[m,read(m)]));
+  // The departing cluster keeps its last drawn child transforms in local space.
+  childOrigins=new Map();
+  for(const group of pages)if(group.visible&&page>=0){
+   for(const child of group.children.slice(0,2))childOrigins.set(child,{
+    pos:child.position.clone(),q:child.quaternion.clone(),scale:child.scale.clone()
+   });
+  }
+  restoreLayout();
   if(from===12&&n===13)origins.delete(card);
   phaseAtEntry=casePhase;
   if(n===1&&from!==0)phaseAtEntry=from===2?.22:0;
@@ -250,6 +257,21 @@ export function gallery(host,settings,editing=false){
   const drift=reduced||editing?0:settledFloat(page,age);
   if(drift)for(const m of all)if(m.visible)m.position.y+=drift;
   applyLayout();
+  if(!editing&&!reduced){
+   for(const [child,seen] of childOrigins){
+    if(!child.parent.visible||child.parent===pages[page-3])continue;
+    original.set(child,{pos:child.position.clone(),q:child.quaternion.clone(),scale:child.scale.clone()});
+    child.position.copy(seen.pos);child.quaternion.copy(seen.q);child.scale.copy(seen.scale);
+   }
+   // A reused object has two independently authored poses. Blend from the
+   // adjusted outgoing pose into the animated, adjusted incoming one.
+   if(age<550){
+    const t=ease(age/550);
+    const shared=page<=1?[jewel.object,disc]:page===2?[disc]:
+     page===9?stacked:page===10||page===11||page===13?[card]:[];
+    for(const m of shared)if(m.visible&&origins.has(m))place(m,read(m),origins.get(m),t);
+   }
+  }
   art.lightPaper(orb.visible?orb:pages[4].visible?pages[4].children[1]:null,orb.visible);
   draw(scene,camera);
  }

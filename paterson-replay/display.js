@@ -16,7 +16,7 @@ function place(m,target,origin,t=1){
  if(origin){m.position.lerpVectors(origin.pos,target.pos,t);m.quaternion.slerpQuaternions(origin.q,target.q,t);m.scale.setScalar(mix(origin.s,target.s,t))}
  else{m.position.copy(target.pos);m.quaternion.copy(target.q);m.scale.setScalar(target.s)}
 }
-export function gallery(host){
+export function gallery(host,settings,editing=false){
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:true});
  renderer.setPixelRatio(Math.min(1.75,devicePixelRatio||1));renderer.setClearColor(0,0);renderer.outputColorSpace=T.SRGBColorSpace;host.prepend(renderer.domElement);
  const draw=highlightPass(renderer);
@@ -40,6 +40,48 @@ export function gallery(host){
   return {center,size:box.getSize(new T.Vector3()),corners,fit:1};
  });
  const all=[jewel.object,disc,...pages,...stacked,orb,drive.back,drive.front];
+ const byPage=[
+  {sleeve:['CD 盒',jewel.object,disc]},
+  {sleeve:['CD 盒',jewel.object],disc:['CD 碟',disc]},
+  {drive:['CD 機',drive.back,drive.front],disc:['CD 碟',disc]},
+  {sleeve:['陳奕迅 CD 盒',pages[0].children[0]]},
+  ...['喇叭','旋轉木馬','雞全翼','金色記憶球'].map((label,i)=>({
+   print:['拍立得',pages[i+1].children[0]],prop:[label,pages[i+1].children[1]]
+  })),
+  {},Object.fromEntries(stacked.map((obj,i)=>['track'+(i+1),[i===0?'01 CD 盒':('0'+(i+1)+' 拍立得'),obj]])),
+  {print:['06 拍立得',card]},{print:['取景相紙',card]},{print:['顯影相紙',card]},
+  {print:['06 拍立得',card],orb:['炫彩記憶球',orb]}
+ ];
+ let layoutPage=0;
+ const original=new Map(),pivot=new T.Vector3(),pointWorld=new T.Vector3(),shift=new T.Vector3();
+ const rotation=new T.Quaternion(),worldQ=new T.Quaternion(),parentQ=new T.Quaternion(),angles=new T.Euler();
+ function restoreLayout(){
+  for(const [m,base] of original){m.position.copy(base.pos);m.quaternion.copy(base.q)}
+  original.clear();
+ }
+ function applyLayout(){
+  const modelSet=byPage[layoutPage],values=settings?.values(layoutPage);
+  if(!modelSet||!values)return;
+  for(const [key,offset] of Object.entries(values)){
+   const entry=modelSet[key];
+   if(!entry||!Array.isArray(offset)||offset.length!==6||!offset.every(Number.isFinite)||!offset.some(Boolean))continue;
+   const [,anchor,...parts]=entry;
+   if(!anchor.visible||!anchor.parent.visible)continue;
+   anchor.getWorldPosition(pivot);
+   // The drive takes control of the disc during the final pull into its slot.
+   const weight=layoutPage===2&&key==='disc'&&!editing?1-insertionPose(rewind).motor:1;
+   shift.set(offset[0],offset[1],offset[2]).multiplyScalar(w*weight/100);
+   const radians=weight*Math.PI/180;
+   rotation.setFromEuler(angles.set(offset[3]*radians,offset[4]*radians,offset[5]*radians));
+   for(const m of [anchor,...parts]){
+    original.set(m,read(m));
+    m.getWorldPosition(pointWorld).sub(pivot).applyQuaternion(rotation).add(pivot).add(shift);
+    m.getWorldQuaternion(worldQ).premultiply(rotation);
+    m.parent.getWorldQuaternion(parentQ).invert();
+    m.position.copy(m.parent.worldToLocal(pointWorld));m.quaternion.copy(parentQ.multiply(worldQ));
+   }
+  }
+ }
  let page=-1,source=-1,start=0,leaving=0,lastDraw=0,aimX=0,aimY=0,tx=0,ty=0;
  let origins=new Map(),w=1,h=1,zone;
  let directTilt=false;
@@ -72,6 +114,7 @@ export function gallery(host){
   const scale=1-z/camera.position.z;return pose(x*scale,y*scale,z,size*scale,rx,ry,rz);
  }
  function setPage(n,from=-1){
+  restoreLayout();
   development=null;
   origins=new Map(all.filter(m=>m.visible && page>=0).map(m=>[m,read(m)]));
   if(from===12&&n===13)origins.delete(card);
@@ -83,11 +126,12 @@ export function gallery(host){
  }
  function render(now,force=false){
   if(!force&&now-lastDraw<32)return;lastDraw=now;
+  restoreLayout();
   all.forEach(m=>m.visible=false);
-  const age=Math.max(0,now-start),enter=reduced?1:ease(age/900),exit=leaving&&!reduced?ease((now-leaving)/460):0;
+  const age=editing?openingMs+3000:Math.max(0,now-start),enter=reduced?1:ease(age/900),exit=leaving&&!reduced?ease((now-leaving)/460):0;
   tx+=((reduced&&!directTilt?0:aimX)-tx)*.14;ty+=((reduced&&!directTilt?0:aimY)-ty)*.14;
-  const yaw=tx*tiltAngle.yaw,pitch=ty*tiltAngle.pitch;
-  art.setTime?.(reduced?0:now/1000);
+  const yaw=editing?0:tx*tiltAngle.yaw,pitch=editing?0:ty*tiltAngle.pitch;
+  art.setTime?.(editing||reduced?0:now/1000);
   const {width:zw,height:zh,x,y}=zone;
   function show(m,to,t=enter,init=null){m.visible=true;place(m,to,origins.get(m)||init,t)}
   if(page<=2){
@@ -128,8 +172,8 @@ export function gallery(host){
      const a=origins.get(jewel.object)||open;
      show(jewel.object,pose(a.pos.x,a.pos.y-h*1.15,-a.s,a.s*.86,-.7,.18,-.04),ease(age/800),a);
     }
-    const a=origins.get(disc)||hovering;
-    const {align,hand,motor}=insertionPose(rewind);
+    const a=editing?hovering:origins.get(disc)||hovering;
+    const {align,hand,motor}=insertionPose(editing?600:rewind);
     const k=1-a.pos.z/camera.position.z;
     const {unit,slotY}=driveLayout(2.744*a.s/k,h),slot=h/2-slotY;
     const lift=reduced?1:ease(age/520);
@@ -202,8 +246,9 @@ export function gallery(host){
   const developing=page===11&&development;
   feedBlend.value=developing?development.opacity:feed&&!reduced?ease((now-feedStart)/360):1;
   feedBrightness.value=developing?development.brightness:1;
-  const drift=reduced?0:settledFloat(page,age);
+  const drift=reduced||editing?0:settledFloat(page,age);
   if(drift)for(const m of all)if(m.visible)m.position.y+=drift;
+  applyLayout();
   art.lightPaper(orb.visible?orb:pages[4].visible?pages[4].children[1]:null,orb.visible);
   draw(scene,camera);
  }
@@ -256,7 +301,7 @@ export function gallery(host){
  }
  const rimPoints=Array.from({length:96},(_,i)=>{const a=2*Math.PI*i/96;return new T.Vector3(1.372*Math.cos(a),1.372*Math.sin(a),.008)});
  const point=new T.Vector3();
- setPage(0);return {setPage,fadeResult,discTop(){
+ setPage(0);return {setPage,fadeResult,setLayoutPage(n){layoutPage=n},layoutItems(n){return Object.entries(byPage[n]||{}).map(([id,item])=>[id,item[0]])},discTop(){
   let top=h;for(const v of rimPoints){point.copy(v).applyMatrix4(disc.matrixWorld).project(camera);top=Math.min(top,(1-point.y)*h/2)}return top;
  },imageWindow(){
   const box=new T.Box3().setFromObject(livePlane,true);

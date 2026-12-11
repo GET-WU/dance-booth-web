@@ -34,11 +34,33 @@ export function warmFinale(video,source){
  prepareClip(video,source);
  if(source===defaultClip)Promise.all([headTools().then(m=>m.warmHead()),loadTrack()]).catch(()=>{});
 }
-export async function headRecipe(frame,progress){
+// Decode the template and load the portrait model before arming the shutter.
+export async function readyForCapture(video,source){
+ prepareClip(video,source);
+ const decoded=video.readyState>=2?Promise.resolve():new Promise((resolve,reject)=>{
+  const done=event=>{
+   clearTimeout(timer);clearTimeout(prime);video.pause();
+   video.removeEventListener('loadeddata',done);video.removeEventListener('error',done);
+   if(event.type==='loadeddata')resolve();else reject(Error('片尾素材未能載入。'));
+  };
+  const timer=setTimeout(()=>done({type:'timeout'}),30000);
+  const prime=setTimeout(()=>{video.muted=true;video.play().catch(()=>{})},800);
+  video.addEventListener('loadeddata',done);video.addEventListener('error',done);
+ });
+ try{
+  await Promise.all([decoded,source===defaultClip?Promise.all([headTools().then(m=>m.warmHead()),loadTrack()]):null]);
+ }finally{video.pause()}
+ if(video.currentTime!==0){
+  await new Promise((resolve,reject)=>{
+   const finish=()=>{clearTimeout(timer);video.removeEventListener('seeked',finish);resolve()};
+   const timer=setTimeout(()=>{video.removeEventListener('seeked',finish);reject(Error('片頭未能就位。'))},6000);
+   video.addEventListener('seeked',finish);video.currentTime=0;
+  });
+ }
+}
+export async function headRecipe(frame){
  const [tools,track]=await Promise.all([headTools(),loadTrack()]);
- progress(.32);
- await tools.warmHead(portion=>progress(.32+.30*portion));progress(.62);
- const headImage=await tools.cutHead(frame);progress(.89);
+ const headImage=await tools.cutHead(frame);
  return {headImage,track};
 }
 function serialiseRecipe(recipe){
@@ -75,7 +97,7 @@ export function prepareClip(video,url){
  video.preload='auto';video.loop=false;video.src=url;video.load();
 }
 // Play the composition while recording its pixels. Browsers without an encoder keep the source and edit recipe.
-export async function compose({canvas,video,photo,source,recipe=null,record=true,onBlocked,onFirstFrame,signal}){
+export async function compose({canvas,video,photo,source,recipe=null,record=true,onBlocked,showProof,signal}){
  const objectUrl=source instanceof Blob?URL.createObjectURL(source):null;
  const url=objectUrl||source;
  prepareClip(video,url);video.muted=false;
@@ -88,10 +110,14 @@ export async function compose({canvas,video,photo,source,recipe=null,record=true
   const pic=recipe?.headImage||await until(loadImage(recipe?.head||photo));
   const done=new Promise((ok,fail)=>{video.onended=ok;video.onerror=()=>fail(Error('片尾播放中斷'))});
   done.catch(()=>{});
-  try{await until(video.play())}catch(e){
-   if(e.name!=='NotAllowedError')throw e;
-   await until(new Promise((ok,fail)=>{advance=()=>video.play().then(ok,fail);onBlocked(advance)}));
+  async function play(){
+   try{await until(video.play())}catch(e){
+    if(e.name!=='NotAllowedError')throw e;
+    await until(new Promise((ok,fail)=>{advance=()=>video.play().then(ok,fail);onBlocked(advance)}));
+   }
   }
+  // Gallery playback can start as soon as the media becomes playable.
+  if(!showProof)await play();
   // Old gallery recipes were explicitly framed in a square.
   const legacy=!record&&!recipe;
   const w=legacy?720:video.videoWidth,h=legacy?720:video.videoHeight;
@@ -105,7 +131,8 @@ export async function compose({canvas,video,photo,source,recipe=null,record=true
    g.fillStyle='#fff7df';g.fillRect(-size*.55,-size*.55,size*1.1,size*1.19);
    g.drawImage(pic,-size*.5,-size*.5,size,size);g.restore();
   }
-  paint();onFirstFrame?.();
+  paint();
+  if(showProof){await until(showProof(canvas));await play()}
   if(record&&canvas.captureStream&&window.MediaRecorder){try{
    stream=canvas.captureStream(30);
    if(output)for(const t of output.stream.getAudioTracks())stream.addTrack(t.clone());
@@ -128,42 +155,69 @@ export async function compose({canvas,video,photo,source,recipe=null,record=true
  }
 }
 
-// Exposure follows completed work. A shake brings the paper up to its current
-// exposure sooner; it never gates the video or requests extra sensor permissions.
-export function developPrint(frame){
+// Keep the original snapshot only until the emulsion turns white. Develop the
+// paused composition at time zero, then expand that same raster into the player.
+export function developPrint(snapshot){
  const panel=document.getElementById('proof'),ending=document.getElementById('ending');
  const film=document.getElementById('proofPhoto'),hint=document.getElementById('shakeHint');
- film.width=frame.width;film.height=frame.height;film.getContext('2d').drawImage(frame,0,0);
- let exposure=0,target=.16,last=0,boostUntil=0,raf=0,fade=0,gravity=null,closed=false,developing=false;
- film.style.opacity='0';panel.hidden=false;panel.classList.remove('proof-out');
- ending.classList.add('proof-active');hint.textContent='';
- function shake(event){
-  const a=event.acceleration,g=event.accelerationIncludingGravity;
-  let strength=0;
-  if(a&&[a.x,a.y,a.z].every(Number.isFinite))strength=Math.hypot(a.x,a.y,a.z);
-  else if(g&&[g.x,g.y,g.z].every(Number.isFinite)){
-   if(gravity)strength=Math.hypot(g.x-gravity.x,g.y-gravity.y,g.z-gravity.z);
-   gravity={x:g.x,y:g.y,z:g.z};
+ const g=film.getContext('2d'),start=performance.now(),bleachMs=320;
+ film.width=snapshot.width;film.height=snapshot.height;g.drawImage(snapshot,0,0);
+ film.style.opacity='1';panel.hidden=false;ending.classList.add('proof-active');hint.textContent='';
+ let raf=0,closed=false,source=null,resolveReveal=null,boost=0,previousGravity=null,previousAngle=null,expansion=null;
+ function accelerate(){boost=Math.min(780,boost+120)}
+ function motion(event){
+  const a=event.acceleration,gravity=event.accelerationIncludingGravity;
+  if(a&&[a.x,a.y,a.z].every(Number.isFinite)){
+   if(Math.hypot(a.x,a.y,a.z)>4)accelerate();
+  }else if(gravity&&[gravity.x,gravity.y,gravity.z].every(Number.isFinite)){
+   if(previousGravity&&Math.hypot(gravity.x-previousGravity.x,gravity.y-previousGravity.y,gravity.z-previousGravity.z)>4)accelerate();
+   previousGravity={x:gravity.x,y:gravity.y,z:gravity.z};
   }
-  if(strength>4)boostUntil=performance.now()+480;
  }
+ function orientation({beta,gamma}){
+  if(!Number.isFinite(beta)||!Number.isFinite(gamma))return;
+  if(previousAngle&&Math.abs(beta-previousAngle.beta)+Math.abs(gamma-previousAngle.gamma)>6)accelerate();
+  previousAngle={beta,gamma};
+ }
+ let listening=false,swapped=false;
  function tick(now){
-  const gain=1-Math.exp(-Math.min(100,now-last)/(now<boostUntil?62:360));last=now;
-  exposure+=(target-exposure)*gain;film.style.opacity=exposure.toFixed(3);
+  if(closed)return;
+  const age=now-start;
+  if(age<bleachMs){film.style.opacity=String(Math.max(0,1-age/bleachMs))}
+  else{
+   if(!listening){
+    listening=true;film.style.opacity='0';hint.textContent='輕輕搖一搖部手機，加快顯影。';
+    window.addEventListener('devicemotion',motion);window.addEventListener('deviceorientation',orientation);
+   }
+   if(source){
+    if(!swapped){film.width=source.width;film.height=source.height;g.drawImage(source,0,0);swapped=true}
+    const t=Math.min(1,(age-bleachMs+boost)/1550);
+    film.style.opacity=String(t*t*(3-2*t));
+    if(t===1){raf=requestAnimationFrame(expand);return}
+   }
+  }
   raf=requestAnimationFrame(tick);
  }
- const slow=setTimeout(()=>{
-  developing=true;last=performance.now();hint.textContent='輕輕搖一搖部手機，加快顯影。';
-  window.addEventListener('devicemotion',shake,{passive:true});raf=requestAnimationFrame(tick);
- },450);
- function stop(){clearTimeout(slow);cancelAnimationFrame(raf);window.removeEventListener('devicemotion',shake)}
- function close(){
-  if(closed)return;closed=true;stop();clearTimeout(fade);
-  panel.hidden=true;panel.classList.remove('proof-out');ending.classList.remove('proof-active','proof-manual');
-  film.width=film.height=1;
+ function stop(){cancelAnimationFrame(raf);window.removeEventListener('devicemotion',motion);window.removeEventListener('deviceorientation',orientation)}
+ function expand(){
+  if(closed)return;
+  stop();
+  const from=film.getBoundingClientRect(),to=ending.getBoundingClientRect();
+  ending.classList.add('proof-expand');
+  const box=(left,top,width,height)=>({left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
+  expansion=source.animate([box(from.left-to.left,from.top-to.top,from.width,from.height),box(0,0,to.width,to.height)],
+   {duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:340,easing:'cubic-bezier(.65,0,.25,1)'});
+  expansion.finished.then(close,()=>{});
+  resolveReveal?.();resolveReveal=null;
  }
- return {progress(value){target=Math.max(target,value)},
-  manual(){stop();film.style.opacity='1';ending.classList.add('proof-manual');hint.textContent=''},
-  finish(){if(!developing){close();return}stop();film.style.opacity='1';ending.classList.remove('proof-active','proof-manual');panel.classList.add('proof-out');fade=setTimeout(close,230)},
-  close};
+ function close(){
+  if(closed)return;closed=true;stop();expansion?.cancel();resolveReveal?.();resolveReveal=null;
+  ending.classList.remove('proof-active','proof-expand','proof-manual');panel.hidden=true;film.width=film.height=1;
+ }
+ raf=requestAnimationFrame(tick);
+ return {
+  reveal(canvas){source=canvas;return new Promise(resolve=>{resolveReveal=resolve})},
+  manual(){if(closed)return;stop();hint.textContent='';ending.classList.add('proof-manual')},
+  close
+ };
 }

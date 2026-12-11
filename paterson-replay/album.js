@@ -12,7 +12,7 @@ const pages=[
  {title:'百德新街二周目',meta:'製作人 GET　／　發行商 GEE',lines:[story.sleeveNote]},
  {title:'',meta:'',lines:[]},
  ...story.tracks.map(t=>({title:t.title,meta:'TRACK 0'+t.track+'　／　'+t.date,lines:t.lines,song:t.song})),
- {title:'其實我知今晚會抽到你。',meta:'12.19　／　第二屆群聚',lines:story.tribute},
+ {title:'其實我知\n今晚會遇到你。',meta:'12.19　／　第二屆群聚',lines:story.tribute},
  {title:'猿糞真係好神奇',meta:'12.19　／　第二屆群聚',lines:story.memory},
  {title:'',meta:'',lines:story.finale}
 ];
@@ -61,7 +61,7 @@ let proof=null;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let dateStart=null,dateFade=null;
 let finaleUrl='',takeHistory=[],shareFile=null,shareVersion=0,memoryModule,storageNotice='',captureTask=null;
-const memories=()=>memoryModule ||= import('./memories.js?v=8.7');
+const memories=()=>memoryModule ||= import('./memories.js?v=8.8');
 document.body.classList.toggle('guest',!!guest);
 let historyLoad;
 function loadHistory(){
@@ -202,11 +202,10 @@ async function takePicture(){
  let recipe;
  try{
   const photo=frame.toDataURL('image/jpeg',.9);
-  if(source===m.defaultClip)recipe=await m.headRecipe(frame,lab.progress);
+  if(source===m.defaultClip)recipe=await m.headRecipe(frame);
   if(epoch!==stamp||job.signal.aborted)return;
-  lab.progress(.94);
   const take=await m.compose({canvas:$('mixCanvas'),video:clip,photo,source,recipe,signal:job.signal,
-   onFirstFrame:lab.finish,onBlocked:play=>{
+   showProof:lab.reveal,onBlocked:play=>{
     lab.manual();$('playClip').textContent='播放';$('playClip').hidden=false;
     $('playClip').onclick=()=>{play();$('playClip').hidden=true};
    }});
@@ -244,7 +243,6 @@ async function frontCamera(){
 async function cameraEntry(){
  if(waiting||busy||drawer.open)return;
  if(page!==11)setPage(11,page);
- if(!guest&&mode!=='replay')memories().then(m=>{if(page===11)m.warmFinale(clip,finaleUrl||m.defaultClip)});
  const id=++askId;waiting=true;$('retry').hidden=true;$('cameraStatus').textContent='';
  try{
    await pause(reduced?0:960);
@@ -256,6 +254,12 @@ async function cameraEntry(){
      document.body.classList.add('developing');await pause(reduced?450:1550);document.body.classList.remove('developing');
      if(id===askId&&page===11)setPage(13,11);return;
    }
+   const m=await memories();
+   $('cameraStatus').textContent='準備緊相機…';
+   try{await m.readyForCapture(clip,finaleUrl||m.defaultClip)}
+   catch{if(id===askId){$('cameraStatus').textContent='素材未準備好，撳一下再試。';$('retry').hidden=false}return}
+   if(id!==askId||page!==11||document.hidden)return;
+   $('cameraStatus').textContent='';
    const stream=await frontCamera();
    if(!stream){if(id===askId){$('cameraStatus').textContent='呢部裝置未能開啟前置鏡頭。';$('retry').hidden=false}return}
    if(id!==askId||page!==11||document.hidden){stream.getTracks().forEach(t=>t.stop());return}

@@ -1,7 +1,7 @@
 // Safari requests permission only from a real gesture. Treat the first valid
 // sensor sample as confirmation, not the permission dialog's return value.
 export const tiltAngle={yaw:.37*1.5,pitch:.23*1.5};
-export function mountTilt(button,status,aim){
+export function mountTilt(button,showToast,aim){
  const O=window.DeviceOrientationEvent,M=window.DeviceMotionEvent;
  const mobile=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches;
  if(!mobile)return;
@@ -12,12 +12,8 @@ export function mountTilt(button,status,aim){
  const motionSign=appleMobile?-1:1;
  let orientationTime=-Infinity,pending=false,explicit=false;
  let triedFromGesture=false;
- let samples=0,reportTimer=0,clearTimer=0;
+ let samples=0,reportTimer=0;
  const limit=x=>Math.max(-1,Math.min(1,x));
- function message(text){
-  clearTimeout(clearTimer);status.textContent=text;status.hidden=false;
-  clearTimer=setTimeout(()=>{status.hidden=true},3800);
- }
  // Resolve world-up along the displayed screen's right, top and outward axes.
  // At 45 degrees the top and outward components are equal, at every compass heading.
  function updateFromUp(x,y,z){
@@ -26,7 +22,7 @@ export function mountTilt(button,status,aim){
   const top=x*Math.sin(angle)+y*Math.cos(angle);
   const pitch=Math.atan2(top,z)-Math.PI/4;
   aim(limit(-right*3.3*Math.SQRT2),limit(pitch*3.3),explicit);
-  if(samples++===0){clearTimeout(reportTimer);button.hidden=true;status.hidden=true}
+  if(samples++===0){clearTimeout(reportTimer);button.hidden=true}
  }
  function orientation(e){
   if(!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
@@ -53,7 +49,7 @@ export function mountTilt(button,status,aim){
  function watch(){
   clearTimeout(reportTimer);reportTimer=setTimeout(()=>{
    if(samples)return;button.hidden=false;button.textContent='重試傾斜';
-   message('暫時收唔到感應，可以左右拖動畫面。');
+   showToast('tilt-unavailable','暫時收唔到感應，可以左右拖動畫面。');
   },2600);
  }
  async function request(){
@@ -64,7 +60,7 @@ export function mountTilt(button,status,aim){
     try{granted=await permissionAPI.requestPermission()==='granted'}catch{granted=false}
    }
    if(!granted){
-    button.hidden=false;button.textContent='重試傾斜';message('未開啟感應，可以喺瀏覽器設定允許，或者左右拖動。');return;
+    button.hidden=false;button.textContent='重試傾斜';showToast('tilt-denied','未開啟感應，可以喺瀏覽器設定允許，或者左右拖動。');return;
    }
    listen();watch();
   }finally{pending=false}

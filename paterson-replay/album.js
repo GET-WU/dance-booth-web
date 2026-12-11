@@ -1,10 +1,21 @@
-import {mountTilt} from './tilt.js?v=7.8';
+import {mountTilt} from './tilt.js?v=9.3';
 import {artworkURL} from './opening.js?v=9.0';
 import {mountFlowField} from './flow-field.js?v=8.5';
 import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt} from './scene-copy.js?v=9.0';
 import {story} from './story-data.js?v=8.6';
 
 const $=id=>document.getElementById(id),drawer=$('drawer'),stage=$('stage'),copy=$('copy');
+// Enable a specific occasion here only when the album design calls for a toast.
+const toastScenes=new Set();
+let toastTimer;
+function clearToast(){
+ clearTimeout(toastTimer);$('toast').hidden=true;$('toast').textContent='';
+}
+function showToast(scene,text){
+ if(!toastScenes.has(scene))return;
+ clearToast();$('toast').textContent=text;$('toast').hidden=false;
+ toastTimer=setTimeout(clearToast,2600);
+}
 const audio=$('song'),cam=$('camera'),clip=$('encore');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pages=[
@@ -61,7 +72,7 @@ let proof=null,pendingShot=null;
 let finaleBurstPending=false;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let dateStart=null,dateFade=null;
-let finaleUrl='',takeHistory=[],shareFile=null,shareJob=null,memoryModule,storageNotice='',captureTask=null;
+let finaleUrl='',takeHistory=[],shareFile=null,shareJob=null,memoryModule,captureTask=null;
 const memories=()=>memoryModule ||= import('./memories.js?v=9.0');
 document.body.classList.toggle('guest',!!guest);
 let historyLoad;
@@ -127,6 +138,7 @@ function setPage(n,from=-1){
 
  document.querySelector('.finale-confetti')?.remove();
  finaleBurstPending=n===13&&from!==14&&!reduced;
+ clearToast();$('replayHint').textContent='';
  epoch++;busy=false;clock=0;prevTime=performance.now();
  if(n!==11)stopCamera();stopAudio();
  if(n!==12&&pendingShot)clearReview();
@@ -147,7 +159,7 @@ function setPage(n,from=-1){
  $('sensor').classList.toggle('during-capture',n>=11);
  if(n===2){dateStart=null;$('dateReel').style.visibility='hidden';dateAt(0)}
  $('leaveRetake').hidden=n!==11||mode!=='retake';
- if(n===11){$('retry').hidden=true;$('shutter').hidden=true;$('cameraStatus').textContent=''}
+ if(n===11){$('retry').hidden=true;$('shutter').hidden=true}
  if(n===10&&!guest)loadHistory();
  if(n===5&&!guest&&mode==='first')memories().then(m=>{if(page>=5&&page<=10&&mode==='first')m.warmFinale(clip,finaleUrl||m.defaultClip)});
  if(n===10&&!guest&&mode==='first')memories().then(m=>{if(page===10&&mode==='first')m.warmFinale(clip,finaleUrl||m.defaultClip)});
@@ -162,7 +174,6 @@ function setPage(n,from=-1){
  if(n===13){
    $('restart').textContent=guest?'重播':'重溫';
    for(const id of ['retake','share','showGallery'])$(id).hidden=!!guest;
-   $('resultStatus').textContent=storageNotice;
    if(latest)controller?.printPhoto(latest.photo);
    updateShareButton();
  }
@@ -186,7 +197,7 @@ function navigate(n){
  afterTextExit(()=>setPage(n,page));
 }
 function pause(ms){return new Promise(ok=>setTimeout(ok,ms))}
-function cameraRetry(){stopCamera();$('retry').hidden=false;$('shutter').hidden=true;$('cameraStatus').textContent='未能開啟鏡頭，撳「開相機」再試。'}
+function cameraRetry(){stopCamera();$('retry').hidden=false;$('shutter').hidden=true;showToast('camera-unavailable','未能開啟鏡頭，撳「開相機」再試。')}
 async function takePicture(){
  if(!live||!cam.videoWidth||page!==11||captureTask)return;
  $('shutter').hidden=true;
@@ -208,9 +219,9 @@ function reviewShot(m,frame,message=''){
  const film=$('proofPhoto');film.width=frame.width;film.height=frame.height;
  film.getContext('2d').drawImage(frame,0,0);film.style.opacity='1';
  $('ending').classList.add('proof-active');$('proof').hidden=false;
- $('proofTitle').textContent=message?'未整好':'用呢張相？';
- $('shakeHint').textContent=message;$('reviewActions').hidden=false;
- $('playClip').hidden=true;$('mixStatus').textContent='';
+ $('proofTitle').textContent='用呢張相？';if(message)showToast('compose-failed',message);
+ $('shakeHint').textContent='';$('reviewActions').hidden=false;
+ $('playClip').hidden=true;
 }
 $('shootAgain').onclick=()=>{if(pendingShot){mode='retake';cameraEntry()}};
 $('useShot').onclick=()=>{
@@ -222,7 +233,7 @@ async function processShot(m,frame){
  $('proofTitle').textContent='';
  const lab=m.developPrint(frame);proof=lab;
  const job=new AbortController();captureTask=job;
- $('mixStatus').textContent='';$('playClip').hidden=true;
+ $('playClip').hidden=true;
  let recipe;
  try{
   if(clip.readyState<2||clip.getAttribute('src')!==source)await m.readyForCapture(clip,source);
@@ -237,7 +248,7 @@ async function processShot(m,frame){
    }});
   if(epoch!==stamp||job.signal.aborted)return;
   latest=take;takeHistory=[take,...takeHistory.filter(t=>t.id!==take.id)];
-  try{await m.saveTake(take);storageNotice=''}catch{storageNotice='裝置未能儲存，今次開啟期間仍可重溫。'}
+  try{await m.saveTake(take)}catch(error){console.warn('未能儲存記憶球',error);showToast('save-failed','裝置未能儲存，今次開啟期間仍可重溫。')}
   if(epoch===stamp)setPage(13,12);
  }catch(error){
   if(epoch!==stamp||job.signal.aborted)return;
@@ -268,7 +279,7 @@ async function frontCamera(){
 async function cameraEntry(){
  if(waiting||busy||drawer.open)return;
  if(page!==11)setPage(11,page);
- const id=++askId;waiting=true;$('retry').hidden=true;$('cameraStatus').textContent='';
+ const id=++askId;waiting=true;$('retry').hidden=true;
  try{
    await pause(reduced?0:960);
    if(id!==askId||page!==11||document.hidden)return;
@@ -276,17 +287,16 @@ async function cameraEntry(){
      $('player').classList.add('shutter-close');await pause(reduced?0:220);
      $('player').classList.remove('shutter-close');if(id!==askId)return;
      controller?.printPhoto(latest.photo);$('stillFrame').src=latest.photo;$('stillFrame').hidden=false;
-     $('cameraStatus').textContent=shakePrompt;await developSavedPrint(stage,()=>id===askId&&page===11);
+     $('replayHint').textContent=shakePrompt;await developSavedPrint(stage,()=>id===askId&&page===11);
      if(id===askId&&page===11)setPage(13,11);return;
    }
    const m=await memories();
-   $('cameraStatus').textContent='準備緊相機…';
+   showToast('camera-loading','準備緊相機…');
    try{await m.readyForCapture(clip,finaleUrl||m.defaultClip)}
-   catch{if(id===askId){$('cameraStatus').textContent='素材未準備好，撳一下再試。';$('retry').hidden=false}return}
+   catch{if(id===askId){showToast('camera-assets','素材未準備好，撳一下再試。');$('retry').hidden=false}return}
    if(id!==askId||page!==11||document.hidden)return;
-   $('cameraStatus').textContent='';
    const stream=await frontCamera();
-   if(!stream){if(id===askId){$('cameraStatus').textContent='呢部裝置未能開啟前置鏡頭。';$('retry').hidden=false}return}
+   if(!stream){if(id===askId){showToast('camera-front','呢部裝置未能開啟前置鏡頭。');$('retry').hidden=false}return}
    if(id!==askId||page!==11||document.hidden){stream.getTracks().forEach(t=>t.stop());return}
    live=stream;cam.srcObject=stream;await cam.play();if(id!==askId)return;
    controller?.cameraFeed(cam);
@@ -313,7 +323,7 @@ $('share').onclick=async()=>{
  if(shareFile?.memoryId!==id){
   if(shareJob?.id===id)return;
   const job={id},input={photo:latest.photo,photos:{...photos},songs:{...songs}};
-  shareJob=job;updateShareButton();$('resultStatus').textContent='';
+  shareJob=job;updateShareButton();
   try{
    const {shareReplay}=await import('./share-replay.js?v=9.2');
    const file=await shareReplay(input);
@@ -321,7 +331,7 @@ $('share').onclick=async()=>{
    shareFile=file;shareFile.memoryId=id;
   }catch(error){
    console.warn('重溫檔準備失敗',error);
-   if(shareJob===job&&page===13&&epoch===stamp)$('resultStatus').textContent='未能整好分享檔，撳「分享」再試。';
+   if(shareJob===job&&page===13&&epoch===stamp)showToast('share-prepare','未能整好分享檔，撳「分享」再試。');
    return;
   }finally{
    if(shareJob===job)shareJob=null;
@@ -333,22 +343,21 @@ $('share').onclick=async()=>{
    $('share').textContent='分享重溫檔';return;
   }
  }
- $('resultStatus').textContent=storageNotice;
  try{
   if(navigator.canShare?.({files:[shareFile]})){
    await navigator.share({files:[shareFile],title:'百德新街二周目'});
   }else{
    const url=URL.createObjectURL(shareFile),a=document.createElement('a');
    a.href=url;a.download=shareFile.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
-   $('resultStatus').textContent='已匯出重溫檔。';
+   showToast('share-exported','已匯出重溫檔。');
   }
- }catch(error){if(error.name!=='AbortError')$('resultStatus').textContent='分享檔已整好，撳「分享」再試。'}
+ }catch(error){if(error.name!=='AbortError')showToast('share-failed','分享檔已整好，撳「分享」再試。')}
 };
 let historyUrl='',historyRun=null,activeTake=null,libraryScroll=0;
 function endHistory(){
  historyRun?.abort();historyRun=null;const v=$('historyClip');v.pause();v.removeAttribute('src');v.load();
  if(historyUrl)URL.revokeObjectURL(historyUrl);historyUrl='';v.hidden=true;
- $('historyCanvas').hidden=true;$('historyPlay').hidden=true;$('historyStatus').textContent='';
+ $('historyCanvas').hidden=true;$('historyPlay').hidden=true;
 }
 function libraryPath(id){return id?'#/gallery/'+encodeURIComponent(id):'#/gallery'}
 function pushLibrary(take,thumbnail){
@@ -386,7 +395,7 @@ async function playHistory(take){
    $('historyPlay').hidden=false;$('historyPlay').textContent='播放';$('historyPlay').onclick=()=>{play();$('historyPlay').hidden=true}
   }});
   if(!signal.aborted){$('historyPlay').hidden=false;$('historyPlay').textContent='重播';$('historyPlay').onclick=()=>playHistory(take)}
- }catch{if(!signal.aborted)$('historyStatus').textContent='未能播放呢個記憶球。'}
+ }catch{if(!signal.aborted)showToast('gallery-play','未能播放呢個記憶球。')}
 }
 function restoreLibrary(){
  if(guest)return;
@@ -418,13 +427,13 @@ $('files').onchange=e=>{
  if(n===6&&f.type.startsWith('video/')){if(finaleUrl)URL.revokeObjectURL(finaleUrl);finaleUrl=URL.createObjectURL(f)}
  else{if(n>5)continue;if(f.type.startsWith('audio/'))target=songs;else if(f.type.startsWith('image/'))target=photos;else continue;
  if(target[n])URL.revokeObjectURL(target[n]);target[n]=URL.createObjectURL(f);if(target===photos)controller?.photo(n,target[n])}
- matched++}if(matched){shareFile=null;shareJob=null}e.target.value='';$('fileStatus').textContent=matched?'已載入 '+matched+' 個素材。':'請檢查素材檔名。';if(page>=0&&page<=10){setPage(page);audio.pause()}
+ matched++}if(matched){shareFile=null;shareJob=null}e.target.value='';showToast(matched?'import-ready':'import-failed',matched?'已載入 '+matched+' 個素材。':'請檢查素材檔名。');if(page>=0&&page<=10){setPage(page);audio.pause()}
 };
 function tilt(x,y,direct=false){
  if(controller){controller.aim(x,y,direct);return}
  if(!reduced){stage.style.setProperty('--yaw',Math.max(-1,Math.min(1,x))*5+'deg');stage.style.setProperty('--pitch',Math.max(-1,Math.min(1,y))*4+'deg')}
 }
-mountTilt($('sensor'),$('tiltStatus'),tilt);
+mountTilt($('sensor'),showToast,tilt);
 window.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')tilt(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1)});
 document.addEventListener('visibilitychange',()=>{
  showing=!document.hidden;prevTime=performance.now();

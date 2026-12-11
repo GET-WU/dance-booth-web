@@ -1,10 +1,10 @@
 import {tiltAngle} from './tilt.js?v=7.8';
-import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat,artworkURL} from './opening.js?v=9.0';
-import {compositePrints} from './print-fallback.js?v=9.0';
+import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat,artworkURL} from './opening.js?v=9.7';
+import {compositePrints} from './print-fallback.js?v=9.7';
 
 // These are transparent studio renders of the same meshes, used on devices without WebGL.
 const prints=['art/print-01.webp','art/print-02.webp','art/print-03.webp','art/print-04.webp','art/print-05.webp','art/print-06.webp'];
-export function flatGallery(host){
+export function flatGallery(host,settings){
  const cards=[],photos={},all=[];
  const group=(src,ratio=1)=>{
   const el=document.createElement('div');el.className='baked';el.style.aspectRatio=ratio;
@@ -32,20 +32,31 @@ export function flatGallery(host){
  let page=-1,from=-1,time=0,xTilt=0,yTilt=0,generation=0;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  function rect(){const a=document.querySelector('#stageWrap').getBoundingClientRect();return {x:a.x+a.width/2,y:a.y+a.height/2,w:a.width,h:a.height}}
- function put(el,x,y,w,angle=0,yaw=0,pitch=0){
-  el.hidden=false;el.style.width=w+'px';el.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%) perspective(1000px) rotateX('+pitch+'deg) rotateY('+yaw+'deg) rotateZ('+angle+'deg)';
+ function put(el,x,y,w,angle=0,yaw=0,pitch=0,id){
+  let turn='';
+  const offset=id&&settings?.values(page)[id];
+  if(offset){
+   const [dx,dy,dz,rx,ry,rz,size=100]=offset;
+   const unit=innerWidth/100,distance=Math.max(innerWidth,innerHeight)*1.9;
+   const depth=distance/(distance-dz*unit);
+   x=innerWidth/2+(x-innerWidth/2+dx*unit)*depth;
+   y=innerHeight/2+(y-innerHeight/2-dy*unit)*depth;
+   w*=depth*size/100;
+   turn=' rotateX('+(-rx)+'deg) rotateY('+ry+'deg) rotateZ('+(-rz)+'deg)';
+  }
+  el.hidden=false;el.style.width=w+'px';el.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%) perspective(1000px)'+turn+' rotateX('+pitch+'deg) rotateY('+yaw+'deg) rotateZ('+angle+'deg)';
  }
  function arrange(){
   const a=rect(),w=innerWidth,h=innerHeight;
   const yaw=xTilt*(tiltAngle.yaw*180/Math.PI),pitch=-yTilt*(tiltAngle.pitch*180/Math.PI);
-  if(page>=3&&page<=7)put(still,a.x,a.y,Math.min(a.w,a.h),0,yaw,pitch);
+  if(page>=3&&page<=7)put(still,a.x,a.y,Math.min(a.w,a.h)*(page===6?1.25:1),0,yaw,pitch);
   if(page===0||page===1){
    const goal=page,elapsed=(performance.now()-time)/openingMs;
    opening=reduced?(page===1&&performance.now()-time<2450?.5:goal):entry+Math.sign(goal-entry)*Math.min(Math.abs(goal-entry),elapsed);
    const {spread,release:lift,float,focus}=openingPose(opening);
    const trayWidth=mix(Math.min(a.w*.85,a.h*1.10),Math.min(a.w*1.89,a.h*1.85),focus);
    const trayY=a.y+a.h*.15*(1-focus),trayX=a.x+trayWidth*.255*focus;
-   put(tray,trayX,trayY,trayWidth,0,yaw,pitch);
+   put(tray,trayX,trayY,trayWidth,0,yaw,pitch,'sleeve');
    tray.style.opacity=String(spread);tray.hidden=opening<=0;
    if(opening<.23){
     put(still,a.x-a.w*.12*spread,a.y+spread*a.h*.12,Math.min(a.w,a.h)*(1-spread*.24),0,-48*spread+yaw,pitch);
@@ -65,16 +76,19 @@ export function flatGallery(host){
   }
   if(page===9){
    const unit=Math.min(a.w/6.65,a.h/5.35),rx=-pitch*Math.PI/180,ry=yaw*Math.PI/180;
+   const stackDepth=[];
    cards.forEach((el,i)=>{
     const [x,y,roll]=memoryGrid[i],depth=i*.24;
     const dx=x*Math.cos(ry)+depth*Math.sin(ry),z=depth*Math.cos(ry)-x*Math.sin(ry);
     const dy=y*Math.cos(rx)-z*Math.sin(rx);
-    put(el,a.x+dx*unit,a.y-dy*unit,unit*(i===0?1.84:1.77),-roll*180/Math.PI,yaw,pitch);
+    stackDepth.push({el,z:z*unit+(settings?.values(page)['track'+(i+1)]?.[2]||0)*w/100});
+    put(el,a.x+dx*unit,a.y-dy*unit,unit*(i===0?1.84:1.77),-roll*180/Math.PI,yaw,pitch,'track'+(i+1));
    });
+   stackDepth.sort((a,b)=>a.z-b.z).forEach(({el},i)=>{el.style.zIndex=String(i+1)});
   }
-  if(page===10)put(frame,a.x,a.y,Math.min(a.w*.72,a.h*.72),6,yaw,pitch);
+  if(page===10)put(frame,a.x,a.y,Math.min(a.w*.72,a.h*.72),6,yaw,pitch,'print');
   if(page===11)put(frame,w/2,h/2,Math.min(w*.91,h*.67));
-  if(page===13){const s=Math.min(a.w*.66,a.h*.58);put(frame,a.x-s*.11,a.y,s,12,yaw,pitch);put(orb,a.x+s*.36,a.y+s*.40,s*.55)}
+  if(page===13){const s=Math.min(a.w*.66,a.h*.58);put(frame,a.x-s*.11,a.y,s,12,yaw,pitch,'print');put(orb,a.x+s*.36,a.y+s*.40,s*.55,0,0,0,'orb')}
  }
  function showStill(){
   if(!(page<=1||page>=3&&page<=7))return;

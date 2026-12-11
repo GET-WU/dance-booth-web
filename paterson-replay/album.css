@@ -195,3 +195,5 @@ body.text-only #copy #title{white-space:pre;max-width:none;font-size:min(13.7cqi
 .pose-axes output{font-variant-numeric:tabular-nums;text-align:right;font-size:11px}
 .pose-actions .pose-save{background:#d7f86c;color:#191522;padding-inline:18px}.pose-actions .pose-export{margin-right:auto}
 .pose-message:not(:empty){display:block;margin-top:5px;font-size:12px}.pose-panel button:disabled{opacity:.45}
+
+.pose-axes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.pose-axes fieldset:last-child{grid-column:1/-1}.pose-axes fieldset:last-child label{grid-template-columns:2.2em 1fr 3.4em}

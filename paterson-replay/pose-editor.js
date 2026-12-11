@@ -1,4 +1,4 @@
-import {neutral} from './pose-settings.js?v=9.6';
+import {neutral} from './pose-settings.js?v=9.7';
 
 const titles=['封面','打開唱片盒','日期倒數','01 入群第一首歌','02 百德新街估歌仔','03 旋轉木馬','04 18 蚊雞翼','05 濕趴家人','其實我知','猿糞真係好神奇','06 炫彩記憶球','相機取景','拍立得顯影','結尾'];
 const axes=['X','Y','Z'];
@@ -17,16 +17,17 @@ export function mountPoseEditor(settings,renderer,visit){
  function renderValues(){
   const values=settings.values(page)[objects.value]||neutral;
   fields.querySelectorAll('input').forEach((input,i)=>{
-   input.value=values[i];input.parentNode.querySelector('output').textContent=values[i]+(i<3?'%':'°');
+   input.value=values[i];input.parentNode.querySelector('output').textContent=values[i]+(i>=3&&i<6?'°':'%');
   });
  }
- for(const [group,title] of ['位置','旋轉'].entries()){
+ for(const [group,title] of ['位置','旋轉','大小'].entries()){
   const box=document.createElement('fieldset');const legend=document.createElement('legend');legend.textContent=title;box.append(legend);
-  axes.forEach((axis,j)=>{
+  const size=group===2;
+  (size?['等比']:axes).forEach((axis,j)=>{
    const label=document.createElement('label'),index=group*3+j;
    label.innerHTML='<span>'+axis+'</span><input type="range"><output></output>';
    const input=label.querySelector('input'),limit=group?180:100;
-   Object.assign(input,{min:-limit,max:limit,step:group?1:.5});
+   Object.assign(input,{min:size?10:-limit,max:size?300:limit,step:group?1:.5});
    input.setAttribute('aria-label',title+' '+axis);
    input.oninput=()=>{
     const next=[...(settings.values(page)[objects.value]||neutral)];

@@ -2,7 +2,7 @@
 // the main thread when the browser cannot initialise a worker WebGL context.
 let worker,backend,timer,nextId=0;
 const jobs=new Map(),listeners=new Set();
-let progress=0;
+let progress=0, waitingForFirstPortrait=true;
 function report(value){progress=value;for(const fn of listeners)fn(value)}
 const local=()=>import('./head-cut.js?v=10.1');
 function discardWorker(error){
@@ -35,6 +35,7 @@ async function prepare(){
 }
 function retireLater(){
  clearTimeout(timer);
+ if(waitingForFirstPortrait)return;
  timer=setTimeout(()=>{
   if(jobs.size){retireLater();return}
   const current=backend;backend=null;
@@ -53,5 +54,5 @@ export async function cutHead(frame){
  try{
   if(mode==='worker'&&worker)return await callWorker(await createImageBitmap(frame));
   return await (await local()).cutHead(frame);
- }finally{retireLater()}
+ }finally{waitingForFirstPortrait=false;retireLater()}
 }

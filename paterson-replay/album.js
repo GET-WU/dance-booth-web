@@ -1,7 +1,8 @@
 import {poseSettings} from './pose-settings.js?v=9.9';
 import {burstConfetti} from './confetti.js?v=9.4';
 import {mountTilt} from './tilt.js?v=9.3';
-import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=10.2';
+import {downloadMedia,loadAlbum} from './startup.js?v=11.0';
+import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=11.0';
 import {artworkURL,entranceDuration} from './opening.js?v=9.9';
 import {mountFlowField} from './flow-field.js?v=9.5';
 import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt,captureFrame} from './scene-copy.js?v=10.2';
@@ -90,7 +91,7 @@ let finaleBurstPending=false;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let dateStart=null,dateFade=null;
 let finaleUrl='',takeHistory=[],shareFile=null,shareJob=null,memoryModule,captureTask=null;
-const memories=()=>memoryModule ||= import('./memories.js?v=10.2').catch(error=>{memoryModule=null;throw error});
+const memories=()=>memoryModule ||= import('./memories.js?v=11.0').catch(error=>{memoryModule=null;throw error});
 document.body.classList.toggle('guest',!!guest);
 let historyLoad;
 function loadHistory(){
@@ -549,11 +550,58 @@ function tick(now){
 }
 const query=new URLSearchParams(location.search);
 const start=guest?0:query.get('scene')==='memory'?9:query.get('scene')==='06'?10:0;
-setPage(start);if(!editing&&!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);mountFlowField();requestAnimationFrame(tick);
-await document.fonts.load('800 18px "Recap Latin"','TRACK 06').catch(()=>{});
-try{const {gallery}=await import('./display.js?v=10.0');controller=gallery(stage,poses,editing);controller.setLayoutPage(page);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
-catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=10.2');
- controller=flatGallery(stage,poses);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));$('fallback').hidden=true}
+async function decodeImages(sources){
+ await Promise.all([...new Set(sources)].map(src=>{
+   const image=new Image();image.src=src;return image.decode();
+ }));
+}
+async function prepareDisplay(){
+ await Promise.all([document.fonts.load('800 18px "Recap Latin"','TRACK 06'),
+   document.fonts.load('24px "Paterson Event"','百德新街')]);
+ if(!guest&&!editing){
+   const background=getComputedStyle(document.querySelector('.inkfield')).backgroundImage;
+   const backdrop=/^url\(["']?(.+?)["']?\)$/.exec(background)?.[1];
+   const textures=['art/acrylic-004.webp','art/easy-ride.jpg',artworkURL('art/track-lettering.webp')];
+   if(backdrop)textures.push(backdrop);
+   await decodeImages(textures);
+ }
+ if(!controller){
+   try{
+     const {gallery}=await import('./display.js?v=10.0');
+     controller=gallery(stage,poses,editing);
+     document.body.classList.add('live-model');
+   }catch(error){
+     console.info('使用三維模型定格預覽',error.message);
+     const {flatGallery}=await import('./still-display.js?v=10.2');
+     controller=flatGallery(stage,poses);
+   }
+   for(const [n,url] of Object.entries(photos))controller.photo(Number(n),url);
+   $('fallback').hidden=true;
+ }
+ if(!guest&&!editing&&!document.body.classList.contains('live-model')){
+   await decodeImages([...Array.from(stage.querySelectorAll('img[src]'),img=>img.src),
+     ...[3,4,5,6,7].map(n=>artworkURL('art/still-'+n+'.webp'))]);
+ }
+}
+if(guest||editing){
+ await prepareDisplay();
+}else{
+ const tasks=Object.entries(albumMusic).map(([id,url])=>async progress=>{
+   songs[id]=await downloadMedia(url,'audio/mp4',progress);
+ });
+ tasks.push(prepareDisplay,async progress=>{
+   const m=await memories();
+   m.setPreparedClip(await downloadMedia(m.defaultClip,'video/mp4',progress));
+ },async progress=>{
+   const m=await memories();
+   await m.preparePortrait(progress);
+ });
+ await loadAlbum(tasks);
+}
+$('albumLoader').hidden=true;
+$('player').inert=editing;
+setPage(start);mountFlowField();requestAnimationFrame(tick);
+if(!editing&&!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);
 
 if(editing){
  const {mountPoseEditor}=await import('./pose-editor.js?v=9.9');

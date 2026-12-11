@@ -145,7 +145,11 @@ export function flatGallery(host,settings){
   if(page===1)return opening>=1;
   if(page===0&&from===1)return opening<=0&&(reduced||performance.now()-time>=710);
   return reduced||performance.now()-time>=entranceDuration(page)
- },rewindTo(t){rewind=t},imageWindow(){return (film.hidden?overlay:film).getBoundingClientRect()},render(now){if(page<=2)arrange();if(!reduced)host.style.setProperty('--model-float',-settledFloat(page,now-time)+'px')},photo,aim,cameraFeed,printPhoto,showFilm,developPhoto({opacity,brightness}){
+ },rewindTo(t){rewind=t},imageWindow(){
+  if(!film.hidden||!overlay.hidden)return (film.hidden?overlay:film).getBoundingClientRect();
+  const box=frame.getBoundingClientRect();
+  return {left:box.left+box.width*.054,top:box.top+box.height*.065,width:box.width*.892,height:box.height*.714};
+ },render(now){if(page<=2)arrange();if(!reduced)host.style.setProperty('--model-float',-settledFloat(page,now-time)+'px')},photo,aim,cameraFeed,printPhoto,showFilm,developPhoto({opacity,brightness}){
   const image=film.hidden?overlay:film;
   image.style.opacity=String(opacity);image.style.filter=brightness===1?'':'brightness('+brightness+')';
  }};

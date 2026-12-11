@@ -1,4 +1,4 @@
-import {exposureClock,shakePrompt,printExposure} from './scene-copy.js?v=9.4';
+import {exposureClock,shakePrompt,printExposure} from './scene-copy.js?v=10.2';
 // Both the snapshot and its playback belong to the same take.
 let dbPromise;
 function database(){
@@ -13,13 +13,7 @@ export async function saveTake(take){const db=await database();await new Promise
  const tx=db.transaction('takes','readwrite');tx.objectStore('takes').put(take);tx.oncomplete=ok;tx.onerror=()=>fail(tx.error);tx.onabort=()=>fail(tx.error)
 })}
 export async function listTakes(){const db=await database();return new Promise((ok,fail)=>{const r=db.transaction('takes').objectStore('takes').getAll();r.onsuccess=()=>ok(r.result.sort((a,b)=>b.created-a.created));r.onerror=()=>fail(r.error)})}
-export function captureFrame(video){
- if(!video.videoWidth||!video.videoHeight)throw Error('camera frame unavailable');
- const c=document.createElement('canvas'),size=Math.min(900,video.videoWidth,video.videoHeight);
- c.width=c.height=size;const g=c.getContext('2d');const side=Math.min(video.videoWidth,video.videoHeight);
- g.drawImage(video,(video.videoWidth-side)/2,(video.videoHeight-side)/2,side,side,0,0,size,size);
- return c;
-}
+export {captureFrame} from './scene-copy.js?v=10.2';
 const loadImage=url=>new Promise((ok,fail)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=fail;im.src=url});
 // Only the camera flow downloads the segmentation runtime.
 export const defaultClip='encore.mp4?v=8.6';

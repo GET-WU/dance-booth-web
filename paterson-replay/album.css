@@ -197,3 +197,8 @@ body.text-only #copy #title{white-space:pre;max-width:none;font-size:min(13.7cqi
 .pose-message:not(:empty){display:block;margin-top:5px;font-size:12px}.pose-panel button:disabled{opacity:.45}
 
 .pose-axes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.pose-axes fieldset:last-child{grid-column:1/-1}.pose-axes fieldset:last-child label{grid-template-columns:2.2em 1fr 3.4em}
+
+#viewfinder .instant.preview-attached{opacity:1;z-index:1}
+#viewfinder .preview-attached .lens,#viewfinder .preview-attached video{width:100%;height:100%;display:block}
+#viewfinder :is(#retry,#shutter,#leaveRetake,#replayHint){z-index:2}
+#replayHint{padding-inline:1.25rem}

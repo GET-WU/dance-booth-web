@@ -29,7 +29,7 @@ function prepareStarts(){
  return url=>{if(url!==wanted&&urls.has(url)){wanted=url;send()}};
 }
 
-export function createSoundtrack(){
+export function createSoundtrack(onState=()=>{}){
  const warm=prepareStarts();
  const Context=window.AudioContext||window.webkitAudioContext;
  const context=Context?new Context():null;
@@ -40,9 +40,9 @@ export function createSoundtrack(){
    gain.gain.value=0;
    context.createMediaElementSource(audio).connect(gain).connect(context.destination);
   }else audio.volume=0;
-  return {audio,gain,url:null,level:0,unlocked:false};
+  return {audio,gain,url:null,level:0,played:false};
  });
- let target=null,paused=document.hidden,ramp=null,nextURL=null,frame=0,waiting=null;
+ let target=null,paused=document.hidden,ramp=null,nextURL=null,frame=0,sequence=0,release=null,notice=0;
  function volume(channel,value,schedule=true){
   channel.level=value;
   if(!channel.gain)channel.audio.volume=value;
@@ -56,8 +56,37 @@ export function createSoundtrack(){
   channel.audio.pause();channel.audio.preload=preload;channel.audio.src=url;channel.url=url;
   channel.audio.load();
  }
- function play(channel){
-  if(!paused&&channel.audio.paused)channel.audio.play().catch(()=>{});
+ function resumeContext(){
+  if(context&&context.state!=='running')context.resume().catch(()=>{});
+ }
+ function feedback(){
+  if(target&&!paused&&context&&context.state!=='running')onState('blocked');
+  else if(target&&!target.audio.paused&&target.audio.readyState>=2)onState('');
+ }
+ context?.addEventListener('statechange',feedback);
+ function finish(){
+  release?.();release=null;
+ }
+ async function start(channel,seq,previous){
+  try{
+   await channel.audio.play();
+   if(seq!==sequence||channel!==target)return;
+   channel.played=true;clearTimeout(notice);onState('');feedback();finish();
+  }catch(error){
+   if(seq!==sequence||channel!==target||paused)return;
+   // WebKit can grant autoplay to a particular element. Reuse that element
+   // for an automatic scene change if the other decoder lacks permission.
+   if(error.name==='NotAllowedError'&&previous?.played){
+    const url=channel.url;volume(channel,0);channel.audio.pause();
+    target=previous;load(previous,url);volume(previous,1);
+    return start(previous,seq,null);
+   }
+   if(error.name==='AbortError')return;
+   clearTimeout(notice);onState(error.name==='NotAllowedError'?'blocked':'failed');
+   // A browser policy block is recoverable with the visible sound button.
+   // A network failure keeps this transition pending until a retry plays.
+   if(error.name==='NotAllowedError')finish();
+  }
  }
  function preload(){
   const idle=channels.find(c=>c!==target&&c.level===0);
@@ -86,48 +115,49 @@ export function createSoundtrack(){
  }
  function cue(url,ms=0,upcoming=null){
   nextURL=upcoming;warm(upcoming);
-  if((target?.url??null)===url&&(ms||!ramp)){if(!ramp)preload();return}
-  waiting?.abort();waiting=null;
+  if((target?.url??null)===url){
+   if(!url&&!ms&&ramp){cancelAnimationFrame(frame);fade(0)}
+   if(!ramp)preload();
+   return;
+  }
+  finish();
+  const ready=new Promise(resolve=>{release=resolve});
+  const seq=++sequence,previous=target;
+  clearTimeout(notice);onState('');
   cancelAnimationFrame(frame);ramp=null;
   for(const c of channels)volume(c,c.level);
-  const outgoing=channels.find(c=>c.level>0&&!c.audio.paused&&c.url!==url);
   target=url?(channels.find(c=>c.url===url)||channels.reduce((a,b)=>a.level<=b.level?a:b)):null;
   if(target){
    if(target.url!==url){volume(target,0);load(target,url)}
    target.audio.preload='auto';
-   if(target.level===0&&target.audio.readyState&&target.audio.currentTime>0)target.audio.currentTime=0;
-   // A slow connection may miss the visual deadline. Hold the outgoing song
-   // until the incoming decoder actually plays, then finish a short blend.
-   if(ms&&outgoing&&(target.audio.paused||target.audio.readyState<3)){
-    const deadline=performance.now()+ms;
-    waiting=new AbortController();
-    target.audio.addEventListener('playing',()=>{
-     waiting=null;fade(Math.max(160,deadline-performance.now()));
-    },{once:true,signal:waiting.signal});
-    play(target);return;
-   }
-   play(target);
-  }
-  fade(ms);preload();
+   if(target.audio.readyState&&target.audio.currentTime>0)target.audio.currentTime=0;
+   resumeContext();
+   notice=setTimeout(()=>{if(seq===sequence)onState(context?.state==='suspended'?'blocked':'loading')},650);
+   if(paused)finish();else start(target,seq,previous);
+  }else finish();
+  // The outgoing channel always finishes its own fade, even if decoding stalls.
+  fade(ms);preload();return ready;
  }
  function unlock(){
-  if(paused)return;
-  if(context?.state!=='running')context?.resume().catch(()=>{});
-  // Allow both persistent media elements under the same Safari user gesture.
-  for(const c of channels)if(c.url){
-   if(c===target||c.level>0)play(c);
-   else if(!c.unlocked&&c.audio.paused)c.audio.play().then(()=>{
-    c.unlocked=true;
-    if(c!==target&&!c.level){c.audio.pause();c.audio.currentTime=0}
-   }).catch(()=>{});
+  if(paused||!target)return;
+  resumeContext();
+  if(target.audio.paused){
+   if(target.audio.error)target.audio.load();
+   start(target,sequence,null);
   }
  }
+ function retry(){
+  if(!target||paused)return;
+  if(target.audio.error||target.audio.readyState<2){target.audio.load();resumeContext();start(target,sequence,null)}
+  else unlock();
+ }
  function setPaused(value){
+  if(paused===value)return;
   paused=value;
-  if(value){for(const c of channels)c.audio.pause()}
+  if(value){finish();for(const c of channels)c.audio.pause()}
   else unlock();
  }
  for(const type of ['touchend','click','keydown'])
   document.addEventListener(type,unlock,{capture:true,passive:true});
- return {cue,setPaused};
+ return {cue,setPaused,retry};
 }

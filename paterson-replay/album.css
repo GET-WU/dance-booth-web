@@ -80,7 +80,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .event-poster{position:fixed;z-index:0;inset:0;pointer-events:none;display:none;text-align:center;color:#fff5e6;text-shadow:none}
 body[data-page="0"] .event-poster{display:block}
 body[data-page="0"] #copy,body[data-page="10"] #copy :is(#meta,h1){display:none}
-@font-face{font-family:Paterson Event;src:url("vendor/dela-titles.ttf?v=8.8") format("truetype");font-weight:400;font-display:block}
+@font-face{font-family:Paterson Event;src:url("vendor/dela-titles.ttf?v=9.4") format("truetype");font-weight:400;font-display:block}
 .event-poster .event-name,.event-poster h1{position:absolute;left:0;right:0;width:100%;max-width:none;margin:0;font-family:"Paterson Event","PingFang HK",sans-serif;font-weight:400;font-style:normal;line-height:1;white-space:nowrap}
 .event-poster .event-name{top:13%;font-size:clamp(44px,min(18vw,11svh),124px);letter-spacing:.04em}
 .event-poster h1{top:24%;font-size:clamp(44px,min(17.5vw,11.5svh),134px);letter-spacing:-.035em}
@@ -184,7 +184,5 @@ body.text-only #copy #title{white-space:pre;max-width:none;font-size:min(13.7cqi
 #proof:has(#reviewActions:not([hidden])) figure{width:min(84vw,46svh,460px)}
 #proof .proof-copy{padding-inline:1rem;text-align:center}
 
-.finale-confetti{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1;perspective:640px}
-.finale-confetti i{position:absolute;display:block;backface-visibility:visible;will-change:transform,opacity}
-.finale-confetti .ribbon{border-radius:45% 20%;background-image:repeating-linear-gradient(155deg,transparent 0 6px,#fff8 7px,transparent 10px)}
+.finale-confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 #proof .proof-copy :empty{display:none}

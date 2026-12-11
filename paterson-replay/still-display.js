@@ -113,6 +113,7 @@ export function flatGallery(host){
  function photo(n,url){photos[n]=url;let im=cards[n-1].querySelector('.baked-photo');if(!im){im=new Image();im.className='baked-photo';cards[n-1].append(im)}im.src=url;showStill()}
  function cameraFeed(video){live.hidden=!video;live.srcObject=video?.srcObject||null;if(video){overlay.hidden=true;live.play().catch(()=>{})}else live.pause()}
  function printPhoto(url){
+  overlay.style.opacity='';overlay.style.filter='';
   overlay.hidden=!url;if(url){overlay.src=url;live.hidden=true}
  }
  function aim(x,y,direct=false){if(reduced&&!direct)return;xTilt=x;yTilt=y;
@@ -122,5 +123,7 @@ export function flatGallery(host){
   if(page===1)return opening>=1;
   if(page===0&&from===1)return opening<=0&&(reduced||performance.now()-time>=710);
   return reduced||performance.now()-time>=entranceDuration(page)
- },rewindTo(t){rewind=t},imageWindow(){return frame.querySelector('.baked-photo').getBoundingClientRect()},render(now){if(page<=2)arrange();if(!reduced)host.style.setProperty('--model-float',-settledFloat(page,now-time)+'px')},photo,aim,cameraFeed,printPhoto};
+ },rewindTo(t){rewind=t},imageWindow(){return frame.querySelector('.baked-photo').getBoundingClientRect()},render(now){if(page<=2)arrange();if(!reduced)host.style.setProperty('--model-float',-settledFloat(page,now-time)+'px')},photo,aim,cameraFeed,printPhoto,developPhoto({opacity,brightness}){
+  overlay.style.opacity=String(opacity);overlay.style.filter=brightness===1?'':'brightness('+brightness+')';
+ }};
 }

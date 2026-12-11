@@ -1,8 +1,9 @@
+import {burstConfetti} from './confetti.js?v=9.4';
 import {mountTilt} from './tilt.js?v=9.3';
 import {artworkURL} from './opening.js?v=9.0';
 import {mountFlowField} from './flow-field.js?v=8.5';
-import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt} from './scene-copy.js?v=9.0';
-import {story} from './story-data.js?v=8.6';
+import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt} from './scene-copy.js?v=9.4';
+import {story} from './story-data.js?v=9.4';
 
 const $=id=>document.getElementById(id),drawer=$('drawer'),stage=$('stage'),copy=$('copy');
 // Enable a specific occasion here only when the album design calls for a toast.
@@ -73,7 +74,7 @@ let finaleBurstPending=false;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let dateStart=null,dateFade=null;
 let finaleUrl='',takeHistory=[],shareFile=null,shareJob=null,memoryModule,captureTask=null;
-const memories=()=>memoryModule ||= import('./memories.js?v=9.0');
+const memories=()=>memoryModule ||= import('./memories.js?v=9.4');
 document.body.classList.toggle('guest',!!guest);
 let historyLoad;
 function loadHistory(){
@@ -287,7 +288,7 @@ async function cameraEntry(){
      $('player').classList.add('shutter-close');await pause(reduced?0:220);
      $('player').classList.remove('shutter-close');if(id!==askId)return;
      controller?.printPhoto(latest.photo);$('stillFrame').src=latest.photo;$('stillFrame').hidden=false;
-     $('replayHint').textContent=shakePrompt;await developSavedPrint(stage,()=>id===askId&&page===11);
+     $('replayHint').textContent=shakePrompt;await developSavedPrint(settings=>controller?.developPhoto(settings),()=>id===askId&&page===11);
      if(id===askId&&page===11)setPage(13,11);return;
    }
    const m=await memories();
@@ -448,32 +449,6 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('pagehide',()=>{captureTask?.abort();proof?.close();stopCamera();audio.pause();clip.pause();if(page===15)endHistory()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&page===12){setPage(latest?13:10,12)}else if(e.persisted&&page===15&&activeTake)playHistory(activeTake)});
-function burstConfetti(){
- const bounds=$('stageWrap').getBoundingClientRect();
- const photo=controller.imageWindow?.();
- const originX=photo?.width?photo.left+photo.width*.88:bounds.left+bounds.width*.64;
- const originY=photo?.height?photo.top+photo.height*.88:bounds.top+bounds.height*.6;
- const layer=document.createElement('div');layer.className='finale-confetti';layer.setAttribute('aria-hidden','true');
- const colors=['#ff6c58','#ffa03d','#ff87c6','#ab8cff','#77cbff','#fbe38a'];
- const reach=Math.min(innerWidth*.65,innerHeight*.44,325);
- for(let i=0;i<46;i++){
-  const piece=document.createElement('i'),ribbon=i%4===0;
-  const angle=Math.PI*(1.06+Math.random()*.88),speed=reach*(.57+Math.random()*.55);
-  const dx=Math.cos(angle)*speed,dy=Math.sin(angle)*speed,fall=reach*(1.1+Math.random()*.55);
-  const spin=(Math.random()-.5)*680,twist=120+Math.random()*420;
-  if(ribbon)piece.className='ribbon';
-  Object.assign(piece.style,{left:originX+'px',top:originY+'px',width:(ribbon?4:5+Math.random()*5)+'px',height:(ribbon?22+Math.random()*14:6+Math.random()*5)+'px',backgroundColor:colors[i%colors.length]});
-  layer.append(piece);
-  const frames=[0,.12,.36,.62,.82,1].map(t=>{
-   const travel=1-Math.pow(1-t,2.7);
-   const x=dx*travel+Math.sin(t*6+i)*t*17,y=dy*travel+fall*t*t;
-   return {offset:t,transform:'translate('+x+'px,'+y+'px) rotate('+spin*t+'deg) rotateY('+twist*t+'deg)',opacity:t<.82?1:(1-t)/.18};
-  });
-  piece.animate(frames,{duration:1350+Math.random()*650,fill:'both'});
- }
- document.body.append(layer);
- Promise.allSettled(layer.getAnimations({subtree:true}).map(animation=>animation.finished)).then(()=>layer.remove());
-}
 function tick(now){
  const dt=Math.max(0,now-prevTime);prevTime=now;
  if(showing&&!drawer.open){
@@ -501,6 +476,6 @@ const query=new URLSearchParams(location.search);
 const start=guest?0:query.get('scene')==='memory'?9:query.get('scene')==='06'?10:0;
 setPage(start);if(!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);mountFlowField();requestAnimationFrame(tick);
 await document.fonts.load('800 18px "Recap Latin"','TRACK 06').catch(()=>{});
-try{const {gallery}=await import('./display.js?v=9.0');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
-catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=9.0');
+try{const {gallery}=await import('./display.js?v=9.4');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
+catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=9.4');
  controller=flatGallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));$('fallback').hidden=true}

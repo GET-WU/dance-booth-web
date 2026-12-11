@@ -1,4 +1,3 @@
-import {sceneInk} from './scene-ink.js?v=8.4';
 // Every page bends the same sheet. Scene changes interpolate its geometry and
 // ink palette from the pose currently on screen, even when a swipe reverses.
 const cues=[
@@ -102,7 +101,6 @@ function cpu(canvas){
  },dispose(){}};
 }
 export function mountFlowField(host=document.querySelector('.inkfield')){
- const updateInk=sceneInk(host);let needsSample=true;
  const reduced=matchMedia('(prefers-reduced-motion:reduce)'),wide=matchMedia('(min-aspect-ratio:1/1)');
  let to=state(Number(document.body.dataset.page)),from=to.slice(),current=to.slice();
  let time=0,start=-2,previous=0,last=-Infinity,raf=0,ready=false,revision=0,stopped=false;
@@ -114,7 +112,7 @@ export function mountFlowField(host=document.querySelector('.inkfield')){
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();canvas.remove();engine=null;ready=false;install(true)});
   host.append(canvas);resize();load();
  }
- function resize(){needsSample=true;const w=host.clientWidth,h=host.clientHeight,scale=Math.min(devicePixelRatio||1,Math.sqrt(engine.budget/Math.max(1,w*h)));
+ function resize(){const w=host.clientWidth,h=host.clientHeight,scale=Math.min(devicePixelRatio||1,Math.sqrt(engine.budget/Math.max(1,w*h)));
   canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));last=-Infinity;schedule();}
  async function load(){
   const id=++revision,im=new Image(),source=getComputedStyle(host).getPropertyValue(wide.matches?'--fluid-wide':'--fluid-mobile').trim();
@@ -134,7 +132,7 @@ export function mountFlowField(host=document.querySelector('.inkfield')){
  function draw(now){raf=0;if(document.hidden||stopped)return;
   if(previous)time+=Math.min(.12,(now-previous)/1000);previous=now;
   const v=reduced.matches?1:smooth((time-start)/1.15);current=from.map((a,i)=>a+(to[i]-a)*v);
-  if(ready&&now-last>=engine.interval){tint(current);engine.draw(current,reduced.matches?0:time);canvas.style.opacity='1';updateInk(canvas,current.slice(7,10),now,needsSample);needsSample=false;last=now}
+  if(ready&&now-last>=engine.interval){tint(current);engine.draw(current,reduced.matches?0:time);canvas.style.opacity='1';last=now}
   if(!reduced.matches)schedule();
  }
  function visible(){previous=0;if(!document.hidden)schedule()}

@@ -1,7 +1,7 @@
 import {tiltAngle} from './tilt.js?v=7.8';
-import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat} from './opening.js?v=8.4';
+import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat} from './opening.js?v=8.6';
 import * as T from './vendor/three.module.js';
-import {makeDisplay} from './objects.js?v=8.4';
+import {makeDisplay} from './objects.js?v=8.6';
 
 import {highlightPass} from './highlight-pass.js?v=8.2';
 
@@ -43,7 +43,7 @@ export function gallery(host){
  let page=-1,source=-1,start=0,leaving=0,lastDraw=0,aimX=0,aimY=0,tx=0,ty=0;
  let origins=new Map(),w=1,h=1,zone;
  let directTilt=false;
- let casePhase=0,phaseAtEntry=0,rewind=0,fanAnchor=null;
+ let casePhase=0,phaseAtEntry=0,rewind=0;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  function resize(){
   w=host.clientWidth;h=host.clientHeight;if(!w||!h)return;
@@ -71,8 +71,7 @@ export function gallery(host){
  function framed(x,y,z,size,rx=0,ry=0,rz=0){
   const scale=1-z/camera.position.z;return pose(x*scale,y*scale,z,size*scale,rx,ry,rz);
  }
- function setPage(n,from=-1,anchor=null){
-  fanAnchor=anchor;
+ function setPage(n,from=-1){
   origins=new Map(all.filter(m=>m.visible && page>=0).map(m=>[m,read(m)]));
   phaseAtEntry=casePhase;
   if(n===1&&from!==0)phaseAtEntry=from===2?.22:0;
@@ -159,9 +158,8 @@ export function gallery(host){
     to.q.premultiply(groupRotation);
     if(gather){
      const t=reduced?1:ease((age-i*gatherStagger)/gatherDuration);
-     const anchor=i===5&&fanAnchor;
      const [dx,dy]=gatherOrigins[i];
-     const initial=pose(anchor?fanAnchor.x-w/2:to.pos.x+dx*w,anchor?h/2-fanAnchor.y:to.pos.y+dy*h,to.pos.z,to.s*(anchor?.02:.87));
+     const initial=pose(to.pos.x+dx*w,to.pos.y+dy*h,to.pos.z,to.s*.87);
      initial.q.copy(to.q);
      show(m,to,t,initial);
     }else{
@@ -184,10 +182,8 @@ export function gallery(host){
    if(page===11){const s=Math.min(w*.91/1.77,h*.82/2.17);to=framed(0,8,110,s,0,0,0)}
    if(page===13){const s=Math.min(zw*.66/1.77,zh*.80/2.45);to=pose(x-s*.23,y+s*.12,0,s,-.32+pitch,.12+yaw,-.19);
     const b=to.s*.52;orb.visible=true;orb.scale.setScalar(b);orb.position.set(mix(w*.75,x+b*1.18,ease(age/1250)),y+s*.12-b*1.38,b*1.32);orb.rotation.set(.18,-(1-ease(age/1250))*4,.25)}
-   // Match the small printed photo in the last frame of the square film.
-   const filmSize=Math.min(w,h*(h<=480?.86:.80));
    const initial=page===13&&source===12
-    ?pose(filmSize*.344,-filmSize*.325,0,filmSize*.225/1.58,0,0,.065)
+    ?pose(to.pos.x,to.pos.y-to.s*.16,to.pos.z,to.s*.95,-.2,.08,-.12)
     :pose(to.pos.x,to.pos.y-h*.95,to.pos.z,to.s*.83,-.2,.78,-.15);
    show(card,to,reduced?1:ease(age/970),initial);
   }

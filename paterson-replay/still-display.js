@@ -1,6 +1,6 @@
 import {tiltAngle} from './tilt.js?v=7.8';
-import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat,artworkURL} from './opening.js?v=8.4';
-import {compositePrints} from './print-fallback.js?v=8.4';
+import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat,artworkURL} from './opening.js?v=8.6';
+import {compositePrints} from './print-fallback.js?v=8.6';
 
 // These are transparent studio renders of the same meshes, used on devices without WebGL.
 const prints=['art/print-01.webp','art/print-02.webp','art/print-03.webp','art/print-04.webp','art/print-05.webp','art/print-06.webp'];
@@ -74,7 +74,7 @@ export function flatGallery(host){
   const stamp=++generation,number=page<=1?0:page;still.firstElementChild.src=artworkURL('art/still-'+number+'.webp');
   if(page>=3&&photos[page-2])compositePrints(page,photos).then(src=>{if(stamp===generation)still.firstElementChild.src=src}).catch(()=>{});
  }
- function setPage(n,previous=-1,anchor=null){
+ function setPage(n,previous=-1){
   const sharedFrame=(n===9||n===10||n===11||n===13)&&(previous===9||previous===10||previous===11||previous===13);
   const offset=host.style.getPropertyValue('--model-float')||'0px';
   const startPose=sharedFrame&&!frame.hidden?'translateY('+offset+') '+getComputedStyle(frame).transform:null;
@@ -102,13 +102,11 @@ export function flatGallery(host){
   if(startPose&&!reduced)frame.animate([{transform:startPose,width:startWidth},{transform:frame.style.transform,width:frame.style.width}],{duration:970,easing:'cubic-bezier(.68,0,.32,1)'});
   if(n===13&&!reduced){
    if(previous===12){
-    const film=Math.min(innerWidth,innerHeight*(innerHeight<=480?.86:.8));
-    const transform='translate('+(innerWidth/2+film*.344)+'px,'+(innerHeight/2+film*.325)+'px) translate(-50%,-50%) rotate(-3.7deg)';
-    frame.animate([{width:film*.25+'px',transform},{width:frame.style.width,transform:frame.style.transform}],{duration:950,easing:'cubic-bezier(.68,0,.32,1)'});
+    frame.animate([{opacity:0,transform:frame.style.transform+' scale(.95)'},{opacity:1,transform:frame.style.transform}],{duration:760,easing:'ease-in-out'});
    }
    orb.animate([{transform:'translateX(80vw) '+orb.style.transform+' rotate(185deg)'},{transform:orb.style.transform}],{duration:1250,easing:'cubic-bezier(.68,0,.32,1)'});
   }
-  if(n===9&&!reduced)cards.forEach((el,i)=>{if(el===frame&&startPose)return;const origin=el===frame&&anchor?'translate('+anchor.x+'px,'+anchor.y+'px) translate(-50%,-50%) scale(.015) rotate(16deg)':'translate('+gatherOrigins[i][0]*innerWidth+'px,'+(-gatherOrigins[i][1]*innerHeight)+'px) '+el.style.transform+' scale(.87)';el.animate([{transform:origin,opacity:0},{transform:el.style.transform,opacity:1}],{duration:gatherDuration,delay:i*gatherStagger,easing:'cubic-bezier(.68,0,.32,1)',fill:'backwards'})});
+  if(n===9&&!reduced)cards.forEach((el,i)=>{if(el===frame&&startPose)return;const origin='translate('+gatherOrigins[i][0]*innerWidth+'px,'+(-gatherOrigins[i][1]*innerHeight)+'px) '+el.style.transform+' scale(.87)';el.animate([{transform:origin,opacity:0},{transform:el.style.transform,opacity:1}],{duration:gatherDuration,delay:i*gatherStagger,easing:'cubic-bezier(.68,0,.32,1)',fill:'backwards'})});
   if(n>=3&&n<=7&&!reduced)still.animate([{transform:'translateY(92vh) '+still.style.transform+' rotateY(-70deg)'},{transform:still.style.transform}],{duration:900,easing:'cubic-bezier(.68,0,.32,1)'});
  }
  function exitPage(){if(page>=3&&page<=7&&!reduced)still.animate([{transform:still.style.transform},{transform:still.style.transform+' translateY(-65vh) rotateY(75deg)'}],{duration:460,fill:'forwards'})}

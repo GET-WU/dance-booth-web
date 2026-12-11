@@ -1,5 +1,6 @@
+import {artworkURL} from './opening.js?v=8.6';
 import * as T from './vendor/three.module.js';
-import {story} from './story-data.js?v=8.2';
+import {story} from './story-data.js?v=8.6';
 
 const PI=Math.PI, ink='#211b37', gold='#e5aa4e', paper='#fff8ea';
 const surface=(color,roughness=.58,metalness=.04)=>new T.MeshStandardMaterial({color,roughness,metalness});
@@ -502,7 +503,8 @@ export function makeDisplay(renderer){
    shade.addColorStop(0,'#d5d3d0');shade.addColorStop(.52,'#eae7e2');shade.addColorStop(1,'#d8d5d3');
    ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
  });
- const markerAtlas=new T.TextureLoader().load(new URL('./art/track-lettering.webp',import.meta.url).href);
+ const filmWear=new T.TextureLoader().load(new URL('./art/film-scuffs.webp',import.meta.url).href);
+ const markerAtlas=new T.TextureLoader().load(new URL(artworkURL('./art/track-lettering.webp'),import.meta.url).href);
  markerAtlas.colorSpace=T.SRGBColorSpace;markerAtlas.anisotropy=4;
  const stock=surface(paper,.92,.01);
  const pearl=new T.MeshPhysicalMaterial({color:'#fffdfa',roughness:.25,metalness:.06,
@@ -587,6 +589,8 @@ export function makeDisplay(renderer){
    const coat=new T.MeshPhysicalMaterial({map:n===6?whiteCore:emulsion,roughness:.43,
      clearcoat:1,clearcoatRoughness:.14,metalness:0,envMapIntensity:.30});
    coat.onBeforeCompile=shader=>{
+    shader.uniforms.filmWear={value:filmWear};
+    shader.fragmentShader='uniform sampler2D filmWear;\n'+shader.fragmentShader;
     shader.vertexShader='varying vec2 filmUv;\n'+shader.vertexShader;
     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n filmUv=uv;');
     shader.fragmentShader='varying vec2 filmUv;\n'+shader.fragmentShader;
@@ -595,6 +599,8 @@ export function makeDisplay(renderer){
       float pane=dot(filmUv-.5,vec2(.86,.58))+dot(ray.xy,vec2(.90,.42));
       float sheen=exp(-34.*(pane-.14)*(pane-.14))+.24*exp(-170.*(pane-.39)*(pane-.39));
       outgoingLight=mix(diffuseColor.rgb,outgoingLight,.19)+vec3(.12,.14,.16)*sheen;
+      float scuff=texture2D(filmWear,filmUv).a;
+      outgoingLight=mix(outgoingLight,vec3(.48+.52*sheen),scuff*(.18+.55*sheen));
       #include <opaque_fragment>`);
    };
    const img=mesh(g,new T.PlaneGeometry(1.58,1.55),coat,0,.17,.015);

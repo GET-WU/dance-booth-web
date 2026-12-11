@@ -1,8 +1,8 @@
 import {mountTilt} from './tilt.js?v=7.8';
-import {artworkURL} from './opening.js?v=8.4';
+import {artworkURL} from './opening.js?v=8.6';
 import {mountFlowField} from './flow-field.js?v=8.5';
-import {fadeCopy,revealCopy,dissolveFilm,moveSurface,dedicationPoint} from './scene-copy.js?v=8.5';
-import {story} from './story-data.js?v=8.2';
+import {fadeCopy,revealCopy,dissolveFilm,moveSurface} from './scene-copy.js?v=8.6';
+import {story} from './story-data.js?v=8.6';
 
 const $=id=>document.getElementById(id),drawer=$('drawer'),stage=$('stage'),copy=$('copy');
 const audio=$('song'),cam=$('camera'),clip=$('encore');
@@ -54,7 +54,7 @@ let page=-1,epoch=0,busy=false,showing=true,clock=0,prevTime=0,controller=null;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let dateStart=null,dateFade=null;
 let finaleUrl='',takeHistory=[],shareFile=null,shareVersion=0,memoryModule,storageNotice='',captureTask=null;
-const memories=()=>memoryModule ||= import('./memories.js?v=7.7');
+const memories=()=>memoryModule ||= import('./memories.js?v=8.6');
 document.body.classList.toggle('guest',!!guest);
 let historyLoad;
 function loadHistory(){
@@ -93,7 +93,7 @@ function renderStill(n){const img=$('fallback');if(controller||n===0||n===8||n>1
  img.hidden=false;img.src=artworkURL('art/still-'+n+'.webp');img.alt=(pages[n]?.title||'取景框')+' · 三維模型';
  const stamp=epoch;
  if(Object.keys(photos).length && (n>=3&&n<=7||n===9)){
-   import('./print-fallback.js?v=8.4').then(m=>m.compositePrints(n,{...photos})).then(url=>{
+   import('./print-fallback.js?v=8.6').then(m=>m.compositePrints(n,{...photos})).then(url=>{
      if(!controller && stamp===epoch)img.src=url;
    }).catch(()=>{});
  }
@@ -102,7 +102,7 @@ function prepareShare(){
  if(guest||!latest)return;
  if(shareFile&&shareFile.memoryId===latest.id)return;
  const revision=++shareVersion;shareFile=null;$('share').disabled=true;
- import('./share-replay.js?v=8.5').then(m=>m.shareReplay({photo:latest.photo,photos,songs})).then(file=>{
+ import('./share-replay.js?v=8.6').then(m=>m.shareReplay({photo:latest.photo,photos,songs})).then(file=>{
    if(revision===shareVersion){shareFile=file;shareFile.memoryId=latest.id;$('share').disabled=false}
  }).catch(()=>{if(revision===shareVersion){$('share').disabled=false;$('resultStatus').textContent='未能準備重溫檔，撳分享可再試。'}});
 }
@@ -115,7 +115,6 @@ function textAt(n){
 }
 function setPage(n,from=-1){
  if(from===13&&n===0)controller?.fadeResult?.();
- const anchor=from===8&&n===9?dedicationPoint($('title')):null;
  const fadingDate=from===2&&n!==2&&!reduced&&$('dateReel').style.visibility==='visible';
  dateFade?.cancel();dateFade=null;
  if(from===12&&n===13)dissolveFilm($('mixCanvas'));
@@ -141,7 +140,7 @@ function setPage(n,from=-1){
  $('leaveRetake').hidden=n!==11||mode!=='retake';
  if(n===11){$('retry').hidden=true;$('shutter').hidden=true;$('cameraStatus').textContent=''}
  if(n===10&&!guest)loadHistory();
- if(n===10&&!guest&&mode==='first')memories().then(m=>{if(page===10&&mode==='first')m.prepareClip(clip,finaleUrl||'encore.mp4')});
+ if(n===10&&!guest&&mode==='first')memories().then(m=>{if(page===10&&mode==='first')m.warmFinale(clip,finaleUrl||m.defaultClip)});
  const item=pages[n];
  if(item){heading(item,n);$('meta').textContent=item.meta;$('lines').replaceChildren(...item.lines.map(para));$('media').replaceChildren();
    if(item.song&&songs[n-2]){
@@ -158,7 +157,7 @@ function setPage(n,from=-1){
    prepareShare();
  }
  if(n<=10 && (from>10||n===0))controller?.printPhoto(null);
- $('cameraCue').hidden=n!==10||mode!=='first';controller?.setPage(n,from,anchor);renderStill(n);window.scrollTo(0,0);
+ $('cameraCue').hidden=n!==10||mode!=='first';controller?.setPage(n,from);renderStill(n);window.scrollTo(0,0);
  revealCopy(n===2?null:textAt(n));
 }
 function afterTextExit(action){
@@ -185,12 +184,24 @@ async function takePicture(){
  if(request!==askId||page!==11||!live)return;
  let photo;
  try{photo=m.snapshot(cam)}catch{cameraRetry();return}
- const surface=$('mixCanvas');surface.width=surface.height=720;
- const side=Math.min(cam.videoWidth,cam.videoHeight);
- surface.getContext('2d').drawImage(cam,(cam.videoWidth-side)/2,(cam.videoHeight-side)/2,side,side,0,0,720,720);
- stopCamera();setPage(12,11);
+ const source=finaleUrl||m.defaultClip;
+ let recipe=null;
+ if(source===m.defaultClip){
+  $('cameraStatus').textContent='幫你剪緊個頭像…';
+  const operation=m.headRecipe(photo);captureTask=operation;
+  try{recipe=await operation}
+  catch(error){
+   if(request===askId&&page===11){
+    $('cameraStatus').textContent=error.message.includes('未睇清')?error.message:'未能整好頭像，撳「拍照」再試。';
+    $('shutter').hidden=false;
+   }
+   return;
+  }finally{captureTask=null}
+ }
+ if(request!==askId||page!==11||!live)return;
+ setPage(12,11);
  $('mixStatus').textContent='';$('playClip').hidden=true;
- const run=m.compose({canvas:$('mixCanvas'),video:clip,photo,source:finaleUrl||'encore.mp4',onBlocked:play=>{
+ const run=m.compose({canvas:$('mixCanvas'),video:clip,photo,source,recipe,onBlocked:play=>{
    $('playClip').textContent='播放';$('playClip').hidden=false;$('playClip').onclick=()=>{play();$('playClip').hidden=true}
  }});
  captureTask=run;
@@ -226,7 +237,7 @@ async function frontCamera(){
 async function cameraEntry(){
  if(waiting||busy||drawer.open)return;
  if(page!==11)setPage(11,page);
- if(!guest&&mode!=='replay')memories().then(m=>{if(page===11)m.prepareClip(clip,finaleUrl||'encore.mp4')});
+ if(!guest&&mode!=='replay')memories().then(m=>{if(page===11)m.warmFinale(clip,finaleUrl||m.defaultClip)});
  const id=++askId;waiting=true;$('retry').hidden=true;$('cameraStatus').textContent='';
  try{
    await pause(reduced?0:960);
@@ -304,7 +315,7 @@ async function playHistory(take){
  const m=await memories();if(signal.aborted)return;
  const recipePlayer=document.createElement('video');recipePlayer.playsInline=true;
  try{
-  await m.compose({canvas:$('historyCanvas'),video:recipePlayer,source:take.source,photo:take.photo,record:false,signal,onBlocked:play=>{
+  await m.compose({canvas:$('historyCanvas'),video:recipePlayer,source:take.source,photo:take.photo,recipe:take.recipe,record:false,signal,onBlocked:play=>{
    $('historyPlay').hidden=false;$('historyPlay').textContent='播放';$('historyPlay').onclick=()=>{play();$('historyPlay').hidden=true}
   }});
   if(!signal.aborted){$('historyPlay').hidden=false;$('historyPlay').textContent='重播';$('historyPlay').onclick=()=>playHistory(take)}
@@ -377,7 +388,7 @@ function tick(now){
      dateAt(.58*t+.42*t*t*(3-2*t));
      if(t===1&&clock>=2650)navigate(3);
     }
-   }else if(page<14)controller?.render(now);
+   }else if(page<14&&page!==12)controller?.render(now);
  }
  syncAdvance();requestAnimationFrame(tick)
 }
@@ -385,6 +396,6 @@ const query=new URLSearchParams(location.search);
 const start=guest?0:query.get('scene')==='memory'?9:query.get('scene')==='06'?10:0;
 setPage(start);if(!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);mountFlowField();requestAnimationFrame(tick);
 await document.fonts.load('800 18px "Recap Latin"','TRACK 06').catch(()=>{});
-try{const {gallery}=await import('./display.js?v=8.4');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
-catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=8.4');
+try{const {gallery}=await import('./display.js?v=8.6');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
+catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=8.6');
  controller=flatGallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));$('fallback').hidden=true}

@@ -8,7 +8,7 @@ function polygon(path,corners){
 }
 // Invert the plane-to-screen homography so an imported square meets all four
 // printed edges even on phones using the perspective scene's still render.
-function projectPhoto(picture,quadrilateral){
+function projectPhoto(picture,quadrilateral,gloss){
  const [a,b,c,d]=quadrilateral.map(([x,y])=>[x*720,y*720]);
  const dx1=b[0]-c[0],dx2=d[0]-c[0],dy1=b[1]-c[1],dy2=d[1]-c[1];
  const sx=a[0]-b[0]+c[0]-d[0],sy=a[1]-b[1]+c[1]-d[1],det=dx1*dy2-dx2*dy1;
@@ -18,6 +18,11 @@ function projectPhoto(picture,quadrilateral){
  const image=document.createElement('canvas');image.width=image.height=720;
  const ctx=image.getContext('2d',{willReadFrequently:true}),side=Math.min(picture.naturalWidth,picture.naturalHeight);
  ctx.drawImage(picture,(picture.naturalWidth-side)/2,(picture.naturalHeight-side)/2,side,side,0,0,720,720);
+ if(gloss){
+  const strip=ctx.createLinearGradient(0,720,720,0);
+  for(const [at,alpha] of [[0,0],[.34,0],[.50,.16],[.64,.03],[1,0]])strip.addColorStop(at,'rgba(235,245,255,'+alpha+')');
+  ctx.fillStyle=strip;ctx.fillRect(0,0,720,720);
+ }
  const source=ctx.getImageData(0,0,720,720).data,target=ctx.createImageData(720,720);
  const xs=[a,b,c,d].map(p=>p[0]),ys=[a,b,c,d].map(p=>p[1]);
  const left=Math.max(0,Math.floor(Math.min(...xs))),top=Math.max(0,Math.floor(Math.min(...ys)));
@@ -54,13 +59,13 @@ export async function compositePrints(page,photos){
    if(!photos[card.track])continue;
    const picture=await image(photos[card.track]);g.save();
    for(const above of cards.slice(i+1)){const mask=new Path2D();mask.rect(0,0,1,1);polygon(mask,above.border);g.clip(mask,'evenodd')}
-   g.drawImage(projectPhoto(picture,card.face),0,0,1,1);g.restore();
+   g.drawImage(projectPhoto(picture,card.face,card.track>1),0,0,1,1);g.restore();
  }
  if((page===5||page===7)&&photos[page-2]){
   const front=await image(page===5?'art/carousel-front.webp':'art/gold-front.webp');
   const face=new Path2D();polygon(face,cards[0].face);
   g.save();g.clip(face);g.drawImage(front,0,0,1,1);g.restore();
-  if(page===7)insetAt(g,await image(photos[5]),.71875,.23056,.18264);
+  if(page===7)insetAt(g,await image(photos[5]),.70417,.24722,.17083);
  }
  return canvas.toDataURL('image/webp',.94);
 }

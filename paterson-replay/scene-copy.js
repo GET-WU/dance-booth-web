@@ -7,6 +7,7 @@ function animated(node,frames,timing){
  animation.finished.catch(()=>{}).finally(()=>entering.delete(animation));
 }
 export function holdCopy(element){
+ if(element?.classList.contains('event-poster'))return null;
  if(!element||element.hidden||reduced.matches||getComputedStyle(element).visibility==='hidden')return null;
  const rect=element.getBoundingClientRect();if(rect.height<1||rect.width<1)return null;
  const old=element.cloneNode(true),original=[element,...element.querySelectorAll('*')],copies=[old,...old.querySelectorAll('*')];
@@ -38,7 +39,7 @@ export function revealCopy(old,element,from,to){
  for(const [i,n] of children.entries()){
   if(!n.textContent.trim()&&!n.querySelector('canvas,video,img'))continue;
   const delay=(old?(from===8&&to===9?265:170):0)+i*52;
-  animated(n,[{opacity:0,transform:'translateY(19px)'},{opacity:1,transform:'none'}],{duration:540,delay,easing:'cubic-bezier(.18,.65,.18,1)',fill:'backwards'});
+  animated(n,[{opacity:0},{opacity:1}],{duration:540,delay,easing:'cubic-bezier(.18,.65,.18,1)',fill:'backwards'});
  }
 }
 

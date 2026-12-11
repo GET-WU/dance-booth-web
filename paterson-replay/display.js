@@ -1,5 +1,5 @@
 import {tiltAngle} from './tilt.js?v=7.8';
-import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat} from './opening.js?v=9.0';
+import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat} from './opening.js?v=9.7';
 import * as T from './vendor/three.module.js';
 import {makeDisplay} from './objects.js?v=9.0';
 
@@ -56,7 +56,7 @@ export function gallery(host,settings,editing=false){
  const original=new Map(),pivot=new T.Vector3(),pointWorld=new T.Vector3(),shift=new T.Vector3();
  const rotation=new T.Quaternion(),worldQ=new T.Quaternion(),parentQ=new T.Quaternion(),angles=new T.Euler();
  function restoreLayout(){
-  for(const [m,base] of original){m.position.copy(base.pos);m.quaternion.copy(base.q)}
+  for(const [m,base] of original){m.position.copy(base.pos);m.quaternion.copy(base.q);m.scale.copy(base.scale)}
   original.clear();
  }
  function applyLayout(){
@@ -64,21 +64,22 @@ export function gallery(host,settings,editing=false){
   if(!modelSet||!values)return;
   for(const [key,offset] of Object.entries(values)){
    const entry=modelSet[key];
-   if(!entry||!Array.isArray(offset)||offset.length!==6||!offset.every(Number.isFinite)||!offset.some(Boolean))continue;
+   if(!entry||!Array.isArray(offset)||offset.length!==7||!offset.every(Number.isFinite)||(offset[6]===100&&!offset.slice(0,6).some(Boolean)))continue;
    const [,anchor,...parts]=entry;
    if(!anchor.visible||!anchor.parent.visible)continue;
    anchor.getWorldPosition(pivot);
    // The drive takes control of the disc during the final pull into its slot.
    const weight=layoutPage===2&&key==='disc'&&!editing?1-insertionPose(rewind).motor:1;
+   const factor=1+(offset[6]/100-1)*weight;
    shift.set(offset[0],offset[1],offset[2]).multiplyScalar(w*weight/100);
    const radians=weight*Math.PI/180;
    rotation.setFromEuler(angles.set(offset[3]*radians,offset[4]*radians,offset[5]*radians));
    for(const m of [anchor,...parts]){
-    original.set(m,read(m));
-    m.getWorldPosition(pointWorld).sub(pivot).applyQuaternion(rotation).add(pivot).add(shift);
+    original.set(m,{pos:m.position.clone(),q:m.quaternion.clone(),scale:m.scale.clone()});
+    m.getWorldPosition(pointWorld).sub(pivot).multiplyScalar(factor).applyQuaternion(rotation).add(pivot).add(shift);
     m.getWorldQuaternion(worldQ).premultiply(rotation);
     m.parent.getWorldQuaternion(parentQ).invert();
-    m.position.copy(m.parent.worldToLocal(pointWorld));m.quaternion.copy(parentQ.multiply(worldQ));
+    m.position.copy(m.parent.worldToLocal(pointWorld));m.quaternion.copy(parentQ.multiply(worldQ));m.scale.multiplyScalar(factor);
    }
   }
  }

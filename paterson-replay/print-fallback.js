@@ -1,5 +1,5 @@
 // Use the projections of the real models on phones that can only display the baked renders.
-import {artworkURL} from './opening.js?v=9.0';
+import {artworkURL} from './opening.js?v=9.7';
 let layouts,wear;
 function image(url){return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=artworkURL(url)})}
 function polygon(path,corners){
@@ -63,11 +63,12 @@ export async function compositePrints(page,photos){
    for(const above of cards.slice(i+1)){const mask=new Path2D();mask.rect(0,0,1,1);polygon(mask,above.border);g.clip(mask,'evenodd')}
    g.drawImage(projectPhoto(picture,card.face,card.track>1?await (wear??=image('art/acrylic-004.webp')):null),0,0,1,1);g.restore();
  }
- if((page===5||page===7)&&photos[page-2]){
-  const front=await image(page===5?'art/carousel-front.webp':'art/gold-front.webp');
+ const foreground={4:'art/speaker-front.webp',5:'art/carousel-front.webp',6:'art/wing-front.webp',7:'art/gold-front.webp'};
+ if(foreground[page]&&photos[page-2]){
+  const front=await image(foreground[page]);
   const face=new Path2D();polygon(face,cards[0].face);
   g.save();g.clip(face);g.drawImage(front,0,0,1,1);g.restore();
-  if(page===7)insetAt(g,await image(photos[5]),.70417,.24722,.17083);
+  if(page===7)insetAt(g,await image(photos[5]),.77222,.29028,.17083);
  }
  return canvas.toDataURL('image/webp',.94);
 }

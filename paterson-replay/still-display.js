@@ -1,6 +1,6 @@
 import {tiltAngle} from './tilt.js?v=7.8';
-import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,settledFloat,artworkURL} from './opening.js?v=8.2';
-import {compositePrints} from './print-fallback.js?v=8.2';
+import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat,artworkURL} from './opening.js?v=8.4';
+import {compositePrints} from './print-fallback.js?v=8.4';
 
 // These are transparent studio renders of the same meshes, used on devices without WebGL.
 const prints=['art/print-01.webp','art/print-02.webp','art/print-03.webp','art/print-04.webp','art/print-05.webp','art/print-06.webp'];
@@ -120,5 +120,9 @@ export function flatGallery(host){
  function aim(x,y,direct=false){if(reduced&&!direct)return;xTilt=x;yTilt=y;
   host.style.setProperty('--film-glint',(50+x*34+y*10)+'%');arrange()}
  window.addEventListener('resize',arrange);
- return {setPage,exitPage,discTop:()=>disc.getBoundingClientRect().top,canInsert:()=>opening>=.999,rewindTo(t){rewind=t},imageWindow(){return frame.querySelector('.baked-photo').getBoundingClientRect()},render(now){if(page<=2)arrange();if(!reduced)host.style.setProperty('--model-float',-settledFloat(page,now-time)+'px')},photo,aim,cameraFeed,printPhoto};
+ return {setPage,exitPage,discTop:()=>disc.getBoundingClientRect().top,entryComplete(){
+  if(page===1)return opening>=1;
+  if(page===0&&from===1)return opening<=0&&(reduced||performance.now()-time>=710);
+  return reduced||performance.now()-time>=entranceDuration(page)
+ },rewindTo(t){rewind=t},imageWindow(){return frame.querySelector('.baked-photo').getBoundingClientRect()},render(now){if(page<=2)arrange();if(!reduced)host.style.setProperty('--model-float',-settledFloat(page,now-time)+'px')},photo,aim,cameraFeed,printPhoto};
 }

@@ -35,12 +35,14 @@ export const gatherStagger=82;
 // Entry offsets are measured in viewport widths/heights from the resting pose.
 export const gatherOrigins=[[-.86,.58],[.12,.87],[.83,.50],[-.81,-.46],[-.10,-.82],[.82,-.49]];
 // One phase per composition keeps layers, the disc slot and the viewfinder registered.
+export function entranceDuration(page){
+ return page===1?openingMs:page===2?1910:page===9?gatherDuration+5*gatherStagger:page===13?1250:page===0?1220:970;
+}
 export function settledFloat(page,age){
- const arrive=page===1?openingMs:page===2?1910:page===9?gatherDuration+5*gatherStagger:page===13?1250:page===0?1220:970;
- const elapsed=age-arrive;
+ const elapsed=age-entranceDuration(page);
  if(elapsed<=0)return 0;
  return 4*Math.sin(elapsed*(2*Math.PI/4400))*ramp(elapsed,0,850);
 }
 export function artworkURL(url){
- return /^(?:\.\/)?art\//.test(url)?url+'?v=8.2':url;
+ return /^(?:\.\/)?art\//.test(url)?url+'?v=8.4':url;
 }

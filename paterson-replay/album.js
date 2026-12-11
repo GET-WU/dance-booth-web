@@ -1,3 +1,4 @@
+import {poseSettings} from './pose-settings.js?v=9.6';
 import {burstConfetti} from './confetti.js?v=9.4';
 import {mountTilt} from './tilt.js?v=9.3';
 import {artworkURL} from './opening.js?v=9.0';
@@ -30,6 +31,9 @@ const pages=[
 ];
 $('albumNote').textContent=story.sleeveNote;
 const guest=window.PATERSON_SHARED||null;
+const editing=!guest&&new URLSearchParams(location.search).get('layout')==='1';
+const poses=poseSettings();
+if(editing){document.body.classList.add('pose-edit');$('player').inert=true}
 const photos={...guest?.photos},songs={...guest?.songs};
 const dateLabels=[];
 for(let day=Date.UTC(2026,11,19);day>=Date.UTC(2026,7,10);day-=86400000){
@@ -161,9 +165,9 @@ function setPage(n,from=-1){
  if(n===2){dateStart=null;$('dateReel').style.visibility='hidden';dateAt(0)}
  $('leaveRetake').hidden=n!==11||mode!=='retake';
  if(n===11){$('retry').hidden=true;$('shutter').hidden=true}
- if(n===10&&!guest)loadHistory();
- if(n===5&&!guest&&mode==='first')memories().then(m=>{if(page>=5&&page<=10&&mode==='first')m.warmFinale(clip,finaleUrl||m.defaultClip)});
- if(n===10&&!guest&&mode==='first')memories().then(m=>{if(page===10&&mode==='first')m.warmFinale(clip,finaleUrl||m.defaultClip)});
+ if(n===10&&!guest&&!editing)loadHistory();
+ if(!editing&&n===5&&!guest&&mode==='first')memories().then(m=>{if(page>=5&&page<=10&&mode==='first')m.warmFinale(clip,finaleUrl||m.defaultClip)});
+ if(!editing&&n===10&&!guest&&mode==='first')memories().then(m=>{if(page===10&&mode==='first')m.warmFinale(clip,finaleUrl||m.defaultClip)});
  const item=pages[n];
  if(item){heading(item,n);$('meta').textContent=item.meta;$('lines').replaceChildren(...item.lines.map(para));$('media').replaceChildren();
    if(item.song&&songs[n-2]){
@@ -181,7 +185,8 @@ function setPage(n,from=-1){
  if(n<=10 && (from>10||n===0))controller?.printPhoto(null);
  $('cameraCue').hidden=n!==10||mode!=='first';
  // Capture keeps the camera pose of the existing Track 06 print.
- if(n!==12)controller?.setPage(n,from);
+ controller?.setLayoutPage?.(n);
+ if(n!==12||editing)controller?.setPage(n===12?11:n,from);
  renderStill(n);window.scrollTo(0,0);
  revealCopy(n===2?null:textAt(n));
 }
@@ -418,13 +423,13 @@ $('player').addEventListener('touchend',e=>{if(!touch)return;const dx=e.changedT
 $('player').addEventListener('click',e=>{if(performance.now()-lastSwipe<450||e.target.closest('button,input,label,video,dialog,header,footer,#viewfinder,#ending'))return;advance()});
 let wheelSum=0,wheelEnd=0,wheelUsed=false;
 window.addEventListener('wheel',event=>{
- if(drawer.open||page>=11||Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
+ if(editing||drawer.open||page>=11||Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
  if(document.documentElement.scrollHeight>innerHeight+3)return;
  const now=performance.now();if(now-wheelEnd>220){wheelSum=0;wheelUsed=false}wheelEnd=now;
  wheelSum+=event.deltaY*(event.deltaMode===1?16:1);
  if(!wheelUsed&&Math.abs(wheelSum)>55){wheelUsed=true;if(wheelSum>0)advance();else previous()}
 },{passive:true});
-document.addEventListener('keydown',e=>{if(drawer.open||e.repeat)return;if(page>=14 && (e.key==='Escape'||e.key==='ArrowLeft')){e.preventDefault();libraryBack();return}if(e.target.closest('button,input,video'))return;if(['ArrowRight','ArrowDown',' '].includes(e.key)){e.preventDefault();advance()}if(e.key==='ArrowLeft'||e.key==='ArrowUp'){e.preventDefault();previous()}});
+document.addEventListener('keydown',e=>{if(editing||drawer.open||e.repeat)return;if(page>=14 && (e.key==='Escape'||e.key==='ArrowLeft')){e.preventDefault();libraryBack();return}if(e.target.closest('button,input,video'))return;if(['ArrowRight','ArrowDown',' '].includes(e.key)){e.preventDefault();advance()}if(e.key==='ArrowLeft'||e.key==='ArrowUp'){e.preventDefault();previous()}});
 $('menu').onclick=()=>{if(busy)return;audio.pause();if(page===11&&!guest&&mode!=='replay')cameraRetry();drawer.showModal()};$('close').onclick=()=>drawer.close();drawer.addEventListener('close',()=>{prevTime=performance.now();if(audio.getAttribute('src'))audio.play().catch(()=>{})});
 [[0,'封面'],[1,'打開唱片盒'],...story.tracks.map(t=>[t.track+2,'0'+t.track+'　'+t.title]),[8,pages[8].title],[9,pages[9].title],[10,'06　炫彩記憶球']].forEach(([n,title])=>{const b=document.createElement('button');b.textContent=title;b.onclick=()=>{drawer.close();if(n!==page)navigate(n)};$('entries').append(b)});
 $('files').onchange=e=>{
@@ -438,7 +443,7 @@ function tilt(x,y,direct=false){
  if(controller){controller.aim(x,y,direct);return}
  if(!reduced){stage.style.setProperty('--yaw',Math.max(-1,Math.min(1,x))*5+'deg');stage.style.setProperty('--pitch',Math.max(-1,Math.min(1,y))*4+'deg')}
 }
-mountTilt($('sensor'),showToast,tilt);
+if(!editing)mountTilt($('sensor'),showToast,tilt);
 window.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')tilt(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1)});
 document.addEventListener('visibilitychange',()=>{
  showing=!document.hidden;prevTime=performance.now();
@@ -454,6 +459,7 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('pagehide',()=>{captureTask?.abort();proof?.close();stopCamera();audio.pause();clip.pause();if(page===15)endHistory()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&page===12){setPage(latest?13:10,12)}else if(e.persisted&&page===15&&activeTake)playHistory(activeTake)});
 function tick(now){
+ if(editing){controller?.render(now);requestAnimationFrame(tick);return}
  const dt=Math.max(0,now-prevTime);prevTime=now;
  if(showing&&!drawer.open){
    clock+=dt;
@@ -478,8 +484,13 @@ function tick(now){
 }
 const query=new URLSearchParams(location.search);
 const start=guest?0:query.get('scene')==='memory'?9:query.get('scene')==='06'?10:0;
-setPage(start);if(!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);mountFlowField();requestAnimationFrame(tick);
+setPage(start);if(!editing&&!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);mountFlowField();requestAnimationFrame(tick);
 await document.fonts.load('800 18px "Recap Latin"','TRACK 06').catch(()=>{});
-try{const {gallery}=await import('./display.js?v=9.5');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
+try{const {gallery}=await import('./display.js?v=9.6');controller=gallery(stage,poses,editing);controller.setLayoutPage(page);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
 catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=9.5');
  controller=flatGallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));$('fallback').hidden=true}
+
+if(editing){
+ const {mountPoseEditor}=await import('./pose-editor.js?v=9.6');
+ mountPoseEditor(poses,controller?.layoutItems?controller:null,n=>{setPage(n);if(n===2){dateAt(0);$('dateReel').style.visibility='visible'}});
+}

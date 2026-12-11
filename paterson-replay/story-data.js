@@ -1,4 +1,5 @@
 export const story = {
+  "sleeveNote": ["群聚限定，六軌收錄。", "由入群嗰首《不知所謂》，一路唱到澳門。", "壓軸一軌，留待今晚揭盅。"],
   "tracks": [
     {
       "track": 1,

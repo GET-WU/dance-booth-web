@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js';
-import {story} from './story-data.js';
+import {story} from './story-data.js?v=8.1';
 
 const PI=Math.PI, ink='#211b37', gold='#e5aa4e', paper='#fff8ea';
 const surface=(color,roughness=.58,metalness=.04)=>new T.MeshStandardMaterial({color,roughness,metalness});
@@ -74,11 +74,12 @@ function booklet(){
   type(g,'曲目表',46,165,82,ink,950);
   const tracks=[...story.tracks.map(t=>[t.title,t.date]),['炫彩記憶球','12.19']];
   tracks.forEach(([name,date],i)=>{
-   const y=284+i*114;type(g,'0'+(i+1),57,y,43,'#ffa2d1',850);
+   const y=255+i*92;type(g,'0'+(i+1),57,y,43,'#ffa2d1',850);
    type(g,name,155,y,54,'#fff4e4',900);type(g,date,832,y-2,36,'#f7c0d9',750);
    g.fillStyle='#71516d';g.fillRect(55,y+31,909,2);
   });
-  type(g,'製作人 GET     ／     發行商 GEE',57,986,33,'#d6ef68',750);
+  story.sleeveNote.forEach((line,i)=>type(g,line,57,811+i*49,36,'#ffede7',650));
+  type(g,'製作人 GET     ／     發行商 GEE',57,989,33,'#d6ef68',750);
  });
 }
 function opticalDisc(){
@@ -157,10 +158,10 @@ function mould(p,w,h,d,r,edge,material,z,x=0,y=0,railWidth=0){
  geo.translate(0,0,-d*.5+edge);
  return mesh(p,geo,material,x,y,z);
 }
-// Roughness mask adapted from ambientCG Scratches001 (CC0), isolated oblique fibres.
+// Roughness mask adapted from ambientCG Scratches004 (CC0), full surface with horizontal brushing filtered out.
 let caseWear;
 function glassStock(){
- caseWear??=new T.TextureLoader().load(new URL('./art/light-case-wear.webp',import.meta.url).href);
+ caseWear??=new T.TextureLoader().load(new URL('./art/acrylic-004.webp',import.meta.url).href);
  const mat=new T.MeshPhysicalMaterial({color:'#f1d9e7',roughness:.23,metalness:0,clearcoat:.42,
    clearcoatRoughness:.078,transparent:true,opacity:.12,depthWrite:false,envMapIntensity:.28});
  // Approximate finite studio strip lights in the reflection. The point on the acrylic matters:

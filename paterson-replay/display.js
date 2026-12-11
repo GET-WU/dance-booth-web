@@ -1,7 +1,7 @@
 import {tiltAngle} from './tilt.js?v=7.8';
-import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid} from './opening.js?v=8.0';
+import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid} from './opening.js?v=8.1';
 import * as T from './vendor/three.module.js';
-import {makeDisplay} from './objects.js?v=8.0';
+import {makeDisplay} from './objects.js?v=8.1';
 
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)};

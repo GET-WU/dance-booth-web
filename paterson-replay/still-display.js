@@ -1,6 +1,6 @@
 import {tiltAngle} from './tilt.js?v=7.8';
-import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid} from './opening.js?v=8.0';
-import {compositePrints} from './print-fallback.js?v=8.0';
+import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,artworkURL} from './opening.js?v=8.1';
+import {compositePrints} from './print-fallback.js?v=8.1';
 
 // These are transparent studio renders of the same meshes, used on devices without WebGL.
 const prints=['art/print-01.webp','art/print-02.webp','art/print-03.webp','art/print-04.webp','art/print-05.webp','art/print-06.webp'];
@@ -8,7 +8,7 @@ export function flatGallery(host){
  const cards=[],photos={},all=[];
  const group=(src,ratio=1)=>{
   const el=document.createElement('div');el.className='baked';el.style.aspectRatio=ratio;
-  const im=new Image();im.src=src;im.alt='';el.append(im);host.append(el);all.push(el);el.hidden=true;
+  const im=new Image();im.src=artworkURL(src);im.alt='';el.append(im);host.append(el);all.push(el);el.hidden=true;
   return el;
  };
  const still=group('art/still-0.webp'),tray=group('art/case-open.webp',714/368),disc=group('art/disc.webp'),orb=group('art/prism.webp');
@@ -71,7 +71,7 @@ export function flatGallery(host){
  }
  function showStill(){
   if(!(page<=1||page>=3&&page<=7))return;
-  const stamp=++generation,number=page<=1?0:page;still.firstElementChild.src='art/still-'+number+'.webp';
+  const stamp=++generation,number=page<=1?0:page;still.firstElementChild.src=artworkURL('art/still-'+number+'.webp');
   if(page>=3&&photos[page-2])compositePrints(page,photos).then(src=>{if(stamp===generation)still.firstElementChild.src=src}).catch(()=>{});
  }
  function setPage(n,previous=-1,anchor=null){

@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js';
-import {story} from './story-data.js?v=8.1';
+import {story} from './story-data.js?v=8.2';
 
 const PI=Math.PI, ink='#211b37', gold='#e5aa4e', paper='#fff8ea';
 const surface=(color,roughness=.58,metalness=.04)=>new T.MeshStandardMaterial({color,roughness,metalness});
@@ -74,11 +74,10 @@ function booklet(){
   type(g,'曲目表',46,165,82,ink,950);
   const tracks=[...story.tracks.map(t=>[t.title,t.date]),['炫彩記憶球','12.19']];
   tracks.forEach(([name,date],i)=>{
-   const y=255+i*92;type(g,'0'+(i+1),57,y,43,'#ffa2d1',850);
+   const y=279+i*119;type(g,'0'+(i+1),57,y,43,'#ffa2d1',850);
    type(g,name,155,y,54,'#fff4e4',900);type(g,date,832,y-2,36,'#f7c0d9',750);
    g.fillStyle='#71516d';g.fillRect(55,y+31,909,2);
   });
-  story.sleeveNote.forEach((line,i)=>type(g,line,57,811+i*49,36,'#ffede7',650));
   type(g,'製作人 GET     ／     發行商 GEE',57,989,33,'#d6ef68',750);
  });
 }
@@ -428,8 +427,9 @@ function memoryBall(multicolour=false){
     float phase=5.6*n.y+2.8*n.x+1.9*sin(3.3*n.x-1.8*n.z-time*.30)-time*.63;
     float innerPhase=7.4*n.z-3.6*n.y+1.5*sin(3.5*n.x+time*.23)+time*.41;
     float outerPhase=9.6*n.y-2.7*n.x+2.6*sin(n.z*3.8+time*.18)-time*.37;
-    float thread=pow(.5+.5*cos(phase),14.),under=pow(.5+.5*cos(innerPhase),8.);
-    float filament=pow(.5+.5*cos(outerPhase),24.);
+    float taper=.5+.5*sin(3.5*n.x+2.8*n.z-.31*time);
+    float thread=pow(.5+.5*cos(phase),mix(6.,31.,taper)),under=pow(.5+.5*cos(innerPhase),mix(5.,18.,1.-taper));
+    float filament=pow(.5+.5*cos(outerPhase),mix(16.,44.,.5+.5*cos(innerPhase*.48)));
     vec3 amber=vec3(.64,.17,.019),honey=vec3(1.,.86,.26);
     vec3 opalescent=mix(vec3(.94,.12,.28),vec3(.28,.055,.84),.5+.5*cos(innerPhase*.34+time*.16));
     light=mix(light,mix(amber,opalescent,colours),.38*(1.-thread)*(.4+.6*face));
@@ -440,11 +440,14 @@ function memoryBall(multicolour=false){
     // each grain attached to the orb as the viewer tilts it.
     for(int layer=0;layer<2;layer++){
      float k=float(layer);
-     vec3 grid=n*(13.+k*8.)+vec3(time*.072,-time*.045,k*3.);
+     float angle=(.13+.045*k)*time+.48*sin(n.y*3.+k);
+     vec3 flow=n;
+     flow.xz=mat2(cos(angle),-sin(angle),sin(angle),cos(angle))*n.xz;
+     vec3 grid=flow*(19.+k*8.)+vec3(.13*sin(time*.38+k),0.,k*3.);
      vec3 id=floor(grid);
      vec3 seed=fract(sin(vec3(dot(id,vec3(12.1,71.7,31.4)),dot(id,vec3(54.3,17.1,62.7)),dot(id,vec3(83.2,49.7,15.1))))*4375.1);
      vec3 delta=abs(fract(grid)-(.25+.50*seed));
-     float dust=(1.-smoothstep(.09,.34,length(delta*vec3(.86,1.14,.90))))*smoothstep(.28,.77,seed.y);
+     float dust=(1.-smoothstep(.045,.28,length(delta*vec3(.86,1.14,.90))))*smoothstep(.28,.77,seed.y);
      float twinkle=.40+.60*pow(.5+.5*sin(time*(1.0+seed.y)+seed.z*31.),3.);
      light=mix(light,mix(vec3(1.,.94,.60),vec3(1.,.85,.92),colours),dust*twinkle*.93);
      light+=vec3(.66,.38,.08)*dust*twinkle;

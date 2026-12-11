@@ -2,7 +2,7 @@
 export const openingMs=5400;
 function ramp(phase,start,end){
  const t=Math.max(0,Math.min(1,(phase-start)/(end-start)));
- return t*t*(3-2*t);
+ return t*t*t*(t*(t*6-15)+10);
 }
 export function openingPose(phase){
  return {
@@ -30,6 +30,17 @@ export const memoryGrid=[
  [-2.11,-1.31,-.055],[-.08,-.99,.045],[1.97,-1.55,-.035]
 ];
 
+export const gatherDuration=1690;
+export const gatherStagger=82;
+// Entry offsets are measured in viewport widths/heights from the resting pose.
+export const gatherOrigins=[[-.86,.58],[.12,.87],[.83,.50],[-.81,-.46],[-.10,-.82],[.82,-.49]];
+// One phase per composition keeps layers, the disc slot and the viewfinder registered.
+export function settledFloat(page,age){
+ const arrive=page===1?openingMs:page===2?1910:page===9?gatherDuration+5*gatherStagger:page===13?1250:page===0?1220:970;
+ const elapsed=age-arrive;
+ if(elapsed<=0)return 0;
+ return 4*Math.sin(elapsed*(2*Math.PI/4400))*ramp(elapsed,0,850);
+}
 export function artworkURL(url){
- return /^(?:\.\/)?art\//.test(url)?url+'?v=8.1':url;
+ return /^(?:\.\/)?art\//.test(url)?url+'?v=8.2':url;
 }

@@ -1,5 +1,5 @@
 export const story = {
-  "sleeveNote": ["群聚限定，六軌收錄。", "由入群嗰首《不知所謂》，一路唱到澳門。", "壓軸一軌，留待今晚揭盅。"],
+  "sleeveNote": "26年群聚限定发行，GET入群至今点滴，凝聚成6首作品完整收录",
   "tracks": [
     {
       "track": 1,

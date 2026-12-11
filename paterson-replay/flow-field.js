@@ -23,7 +23,7 @@ function state(n){
  const rgb=hex=>[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255);
  return [turn,shift,bend,zoom,...rgb(ink[0]),...rgb(ink[1]),...rgb(ink[2]),ink[3],Number(n===12||n===15)];
 }
-const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
+const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10)};
 const vertex='attribute vec2 pos;varying vec2 uv;void main(){uv=vec2(.5+.5*pos.x,.5-.5*pos.y);gl_Position=vec4(pos,0.,1.);}';
 const fragment=`precision mediump float;varying vec2 uv;uniform sampler2D sheet;
 uniform vec4 shape;uniform vec3 inkA,inkB,inkC;uniform float time,nativeInk,cinema;

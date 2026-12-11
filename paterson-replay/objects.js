@@ -17,7 +17,7 @@ function texture(w,h,paint){
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
   paint(canvas.getContext('2d'),w,h);const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;
 }
-function type(g,text,x,y,size,color,weight=800,font='Arial, "PingFang HK", sans-serif'){
+function type(g,text,x,y,size,color,weight=800,font='"Recap Latin", Arial, "PingFang HK", sans-serif'){
   g.fillStyle=color;g.font=weight+' '+size+'px '+font;g.fillText(text,x,y);
 }
 function contour(g,x,y,r,colors){
@@ -58,7 +58,7 @@ function discInk(){
   g.strokeStyle='#422638';g.lineWidth=2;g.beginPath();g.arc(512,512,464,0,2*PI);g.stroke();
   function rim(text,angle,size){
    g.save();g.translate(512,512);g.fillStyle='#29172f';g.textAlign='center';
-   g.font='800 '+size+'px Arial, "PingFang HK", sans-serif';
+   g.font='800 '+size+'px "Recap Latin", Arial, "PingFang HK", sans-serif';
    for(const letter of text){const step=(g.measureText(letter).width+3)/474;
     g.save();g.rotate(angle+step/2);g.translate(0,-474);g.fillText(letter,0,0);g.restore();angle+=step}
    g.restore();
@@ -301,7 +301,7 @@ function slotDrive(){
   g.fillStyle=metal;g.fillRect(0,0,w,h);
   for(let y=0;y<h;y+=2){g.fillStyle=y%6?'#5238550b':'#ffffff22';g.fillRect(0,y,w,1)}
   type(g,'PATERSON',35,82,36,'#312239',900);type(g,'COMPACT DISC PLAYER',36,109,14,'#4e4154',700);
-  g.fillStyle='#302635';g.fillRect(341,42,204,68);type(g,'▶   DISC  /  01',359,86,21,'#dafe83',700,'monospace');
+  g.fillStyle='#302635';g.fillRect(341,42,204,68);type(g,'▶   DISC  /  01',359,86,21,'#dafe83',700,'"Recap Latin", monospace');
   for(let i=0;i<8;i++){g.fillStyle='#514454';g.fillRect(612+i*10,63,4,42)}
  });
  tile(front,4.18,1.68,panel,0,-.98,.17);

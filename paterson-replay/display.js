@@ -1,7 +1,7 @@
 import {tiltAngle} from './tilt.js?v=7.8';
-import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,settledFloat} from './opening.js?v=8.2';
+import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat} from './opening.js?v=8.4';
 import * as T from './vendor/three.module.js';
-import {makeDisplay} from './objects.js?v=8.3';
+import {makeDisplay} from './objects.js?v=8.4';
 
 import {highlightPass} from './highlight-pass.js?v=8.2';
 
@@ -252,5 +252,9 @@ export function gallery(host){
   const box=new T.Box3().setFromObject(livePlane,true);
   const lo=box.min.project(camera),hi=box.max.project(camera);
   return {left:(1+lo.x)*w/2,top:(1-hi.y)*h/2,width:(hi.x-lo.x)*w/2,height:(hi.y-lo.y)*h/2};
- },canInsert:()=>casePhase>=.999,rewindTo(value){rewind=value},exitPage(){leaving=performance.now()},render,photo,aim,cameraFeed,printPhoto};
+ },entryComplete(){
+  if(page===1)return casePhase>=1;
+  if(page===0&&source===1)return casePhase<=0&&(reduced||lastDraw-start>=710);
+  return reduced||lastDraw-start>=entranceDuration(page)
+ },rewindTo(value){rewind=value},exitPage(){leaving=performance.now()},render,photo,aim,cameraFeed,printPhoto};
 }

@@ -1,7 +1,7 @@
 import {mountTilt} from './tilt.js?v=7.8';
-import {artworkURL} from './opening.js?v=8.9';
+import {artworkURL} from './opening.js?v=9.0';
 import {mountFlowField} from './flow-field.js?v=8.5';
-import {fadeCopy,revealCopy,dissolveFilm,moveSurface} from './scene-copy.js?v=8.6';
+import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt} from './scene-copy.js?v=9.0';
 import {story} from './story-data.js?v=8.6';
 
 const $=id=>document.getElementById(id),drawer=$('drawer'),stage=$('stage'),copy=$('copy');
@@ -12,7 +12,7 @@ const pages=[
  {title:'百德新街二周目',meta:'製作人 GET　／　發行商 GEE',lines:[story.sleeveNote]},
  {title:'',meta:'',lines:[]},
  ...story.tracks.map(t=>({title:t.title,meta:'TRACK 0'+t.track+'　／　'+t.date,lines:t.lines,song:t.song})),
- {title:'其實我知\n今晚會遇到你。',meta:'12.19　／　第二屆群聚',lines:story.tribute},
+ {title:'其實我知\n今晚會抽到你。',meta:'12.19　／　第二屆群聚',lines:story.tribute},
  {title:'猿糞真係好神奇',meta:'12.19　／　第二屆群聚',lines:story.memory},
  {title:'',meta:'',lines:story.finale}
 ];
@@ -58,10 +58,11 @@ function dateAt(progress){
 }
 let page=-1,epoch=0,busy=false,showing=true,clock=0,prevTime=0,controller=null;
 let proof=null,pendingShot=null;
+let finaleBurstPending=false;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let dateStart=null,dateFade=null;
 let finaleUrl='',takeHistory=[],shareFile=null,shareVersion=0,memoryModule,storageNotice='',captureTask=null;
-const memories=()=>memoryModule ||= import('./memories.js?v=8.8');
+const memories=()=>memoryModule ||= import('./memories.js?v=9.0');
 document.body.classList.toggle('guest',!!guest);
 let historyLoad;
 function loadHistory(){
@@ -100,7 +101,7 @@ function renderStill(n){const img=$('fallback');if(controller||n===0||n===8||n>1
  img.hidden=false;img.src=artworkURL('art/still-'+n+'.webp');img.alt=(pages[n]?.title||'取景框')+' · 三維模型';
  const stamp=epoch;
  if(Object.keys(photos).length && (n>=3&&n<=7||n===9)){
-   import('./print-fallback.js?v=8.9').then(m=>m.compositePrints(n,{...photos})).then(url=>{
+   import('./print-fallback.js?v=9.0').then(m=>m.compositePrints(n,{...photos})).then(url=>{
      if(!controller && stamp===epoch)img.src=url;
    }).catch(()=>{});
  }
@@ -127,6 +128,8 @@ function setPage(n,from=-1){
  if(from===12&&n===13&&!pendingShot)dissolveFilm($('mixCanvas'));
  if(page===15&&n!==15)endHistory();
 
+ document.querySelector('.finale-confetti')?.remove();
+ finaleBurstPending=n===13&&from!==14&&!reduced;
  epoch++;busy=false;clock=0;prevTime=performance.now();
  if(n!==11)stopCamera();stopAudio();
  if(n!==12&&pendingShot)clearReview();
@@ -143,7 +146,7 @@ function setPage(n,from=-1){
  $('menu').hidden=n>=11;
  $('player').style.setProperty('--percent',(Math.min(12,n+1)/12*100)+'%');
  $('advance').disabled=true;$('cameraCue').disabled=true;$('advance').setAttribute('aria-label',n===10&&mode==='first'?'開相機拍照':'下一幕');
- $('stillFrame').hidden=true;document.body.classList.remove('developing');$('player').classList.remove('shutter-close');
+ $('stillFrame').hidden=true;$('player').classList.remove('shutter-close');
  $('sensor').classList.toggle('during-capture',n>=11);
  if(n===2){dateStart=null;$('dateReel').style.visibility='hidden';dateAt(0)}
  $('leaveRetake').hidden=n!==11||mode!=='retake';
@@ -219,7 +222,7 @@ $('useShot').onclick=()=>{
 };
 async function processShot(m,frame){
  const stamp=epoch,source=finaleUrl||m.defaultClip;
- $('proofTitle').textContent='影低咗！';
+ $('proofTitle').textContent='';
  const lab=m.developPrint(frame);proof=lab;
  const job=new AbortController();captureTask=job;
  $('mixStatus').textContent='';$('playClip').hidden=true;
@@ -276,7 +279,7 @@ async function cameraEntry(){
      $('player').classList.add('shutter-close');await pause(reduced?0:220);
      $('player').classList.remove('shutter-close');if(id!==askId)return;
      controller?.printPhoto(latest.photo);$('stillFrame').src=latest.photo;$('stillFrame').hidden=false;
-     document.body.classList.add('developing');await pause(reduced?450:1550);document.body.classList.remove('developing');
+     $('cameraStatus').textContent=shakePrompt;await developSavedPrint(stage,()=>id===askId&&page===11);
      if(id===askId&&page===11)setPage(13,11);return;
    }
    const m=await memories();
@@ -400,7 +403,7 @@ document.addEventListener('visibilitychange',()=>{
  if(!showing){
    audio.pause();if(page!==12)clip.pause();
    if(page===11){
-     if(guest||mode==='replay'){askId++;waiting=false;$('player').classList.remove('shutter-close');document.body.classList.remove('developing')}
+     if(guest||mode==='replay'){askId++;waiting=false;$('player').classList.remove('shutter-close')}
      else cameraRetry();
    }
  }else if(page===11&&(guest||mode==='replay')&&!waiting){cameraEntry()}
@@ -408,6 +411,32 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('pagehide',()=>{captureTask?.abort();proof?.close();stopCamera();audio.pause();clip.pause();if(page===15)endHistory()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&page===12){setPage(latest?13:10,12)}else if(e.persisted&&page===15&&activeTake)playHistory(activeTake)});
+function burstConfetti(){
+ const bounds=$('stageWrap').getBoundingClientRect();
+ const photo=controller.imageWindow?.();
+ const originX=photo?.width?photo.left+photo.width*.88:bounds.left+bounds.width*.64;
+ const originY=photo?.height?photo.top+photo.height*.88:bounds.top+bounds.height*.6;
+ const layer=document.createElement('div');layer.className='finale-confetti';layer.setAttribute('aria-hidden','true');
+ const colors=['#ff6c58','#ffa03d','#ff87c6','#ab8cff','#77cbff','#fbe38a'];
+ const reach=Math.min(innerWidth*.65,innerHeight*.44,325);
+ for(let i=0;i<46;i++){
+  const piece=document.createElement('i'),ribbon=i%4===0;
+  const angle=Math.PI*(1.06+Math.random()*.88),speed=reach*(.57+Math.random()*.55);
+  const dx=Math.cos(angle)*speed,dy=Math.sin(angle)*speed,fall=reach*(1.1+Math.random()*.55);
+  const spin=(Math.random()-.5)*680,twist=120+Math.random()*420;
+  if(ribbon)piece.className='ribbon';
+  Object.assign(piece.style,{left:originX+'px',top:originY+'px',width:(ribbon?4:5+Math.random()*5)+'px',height:(ribbon?22+Math.random()*14:6+Math.random()*5)+'px',backgroundColor:colors[i%colors.length]});
+  layer.append(piece);
+  const frames=[0,.12,.36,.62,.82,1].map(t=>{
+   const travel=1-Math.pow(1-t,2.7);
+   const x=dx*travel+Math.sin(t*6+i)*t*17,y=dy*travel+fall*t*t;
+   return {offset:t,transform:'translate('+x+'px,'+y+'px) rotate('+spin*t+'deg) rotateY('+twist*t+'deg)',opacity:t<.82?1:(1-t)/.18};
+  });
+  piece.animate(frames,{duration:1350+Math.random()*650,fill:'both'});
+ }
+ document.body.append(layer);
+ Promise.allSettled(layer.getAnimations({subtree:true}).map(animation=>animation.finished)).then(()=>layer.remove());
+}
 function tick(now){
  const dt=Math.max(0,now-prevTime);prevTime=now;
  if(showing&&!drawer.open){
@@ -425,6 +454,9 @@ function tick(now){
      if(t===1&&clock>=2650)navigate(3);
     }
    }else if(page<14&&page!==12)controller?.render(now);
+  if(finaleBurstPending&&controller?.entryComplete()){
+   finaleBurstPending=false;burstConfetti();
+  }
  }
  syncAdvance();requestAnimationFrame(tick)
 }
@@ -432,6 +464,6 @@ const query=new URLSearchParams(location.search);
 const start=guest?0:query.get('scene')==='memory'?9:query.get('scene')==='06'?10:0;
 setPage(start);if(!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);mountFlowField();requestAnimationFrame(tick);
 await document.fonts.load('800 18px "Recap Latin"','TRACK 06').catch(()=>{});
-try{const {gallery}=await import('./display.js?v=8.9');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
-catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=8.9');
+try{const {gallery}=await import('./display.js?v=9.0');controller=gallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));document.body.classList.add('live-model');$('fallback').hidden=true}
+catch(error){console.info('使用三維模型定格預覽',error.message);const {flatGallery}=await import('./still-display.js?v=9.0');
  controller=flatGallery(stage);controller.setPage(page);Object.entries(photos).forEach(([n,url])=>controller.photo(Number(n),url));$('fallback').hidden=true}

@@ -180,7 +180,7 @@ function glassStock(){
      vec3 eyeDir=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
      vec3 ray=reflect(-eyeDir,normalize(normal));
      vec2 p=vMould.xy;
-     vec2 windowUV=vec2(dot(p,vec2(.82,.39))+dot(ray.xy,vec2(2.5,.98))-.82,
+     vec2 windowUV=vec2(dot(p,vec2(.82,.39))+dot(ray.xy,vec2(2.5,.98))-.54,
                         dot(p,vec2(-.39,.82))+dot(ray.xy,vec2(-.8,1.4)));
      float keyStrip=exp(-1.8*windowUV.x*windowUV.x-.22*windowUV.y*windowUV.y);
      float scuff=smoothstep(.030,.52,wear)*(.12+.55*keyStrip);
@@ -475,7 +475,7 @@ function memoryBall(multicolour=false){
 function studioLights(scene,environment){
  scene.environment=environment;
  scene.add(new T.HemisphereLight(0xfff7e9,0x7e80aa,.80));
- const key=new T.DirectionalLight(0xfff2d9,2.0);key.position.set(-3.8,5.5,4.0);scene.add(key);
+ const key=new T.DirectionalLight(0xfff2d9,2.0);key.position.set(2.05,2.15,5.1);scene.add(key);
  const fill=new T.DirectionalLight(0xd2e3ff,1.28);fill.position.set(4.6,1.4,3.0);scene.add(fill);
  const rim=new T.DirectionalLight(0xffd6dd,1.38);rim.position.set(1.0,3.4,-4.5);scene.add(rim);
 }

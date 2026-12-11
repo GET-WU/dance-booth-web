@@ -1,5 +1,5 @@
 // Use the projections of the real models on phones that can only display the baked renders.
-import {artworkURL} from './opening.js?v=8.9';
+import {artworkURL} from './opening.js?v=9.0';
 let layouts,wear;
 function image(url){return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=artworkURL(url)})}
 function polygon(path,corners){

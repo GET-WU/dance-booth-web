@@ -4,7 +4,7 @@ let worker,backend,timer,nextId=0;
 const jobs=new Map(),listeners=new Set();
 let progress=0;
 function report(value){progress=value;for(const fn of listeners)fn(value)}
-const local=()=>import('./head-cut.js?v=8.7');
+const local=()=>import('./head-cut.js?v=10.1');
 function discardWorker(error){
  worker?.terminate();worker=null;
  for(const {reject} of jobs.values())reject(error);
@@ -21,7 +21,7 @@ async function prepare(){
  report(0);
  if(typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&typeof createImageBitmap==='function'){
   try{
-   worker=new Worker(new URL('./head-worker.js?v=8.7',import.meta.url));
+   worker=new Worker(new URL('./head-worker.js?v=10.1',import.meta.url));
    worker.onmessage=({data})=>{
     if('progress' in data){report(data.progress);return}
     const job=jobs.get(data.id);if(!job)return;

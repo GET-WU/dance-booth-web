@@ -334,6 +334,7 @@ function enterCamera(){
  },error=>({error}));
  const enter=()=>{
   if(id!==askId)return;
+  if(mode==='retake'&&page===13)controller?.printPhoto(null);
   if(page!==11)setPage(11,page);
   cameraEntry(id,acquisition);
  };
@@ -390,7 +391,7 @@ function previous(){if(busy)return;if(page===14||page===15){libraryBack();return
 $('leaveRetake').onclick=previous;
 $('cameraCue').onclick=advance;$('advance').onclick=advance;$('retry').onclick=enterCamera;$('shutter').onclick=takePicture;
 $('restart').onclick=()=>{if(busy)return;mode=guest?'guest':'replay';afterTextExit(()=>setPage(0,13),0)};
-$('retake').onclick=()=>{if(guest||busy)return;mode='retake';memories().then(m=>m.primeAudio(clip));controller?.printPhoto(null);enterCamera()};
+$('retake').onclick=()=>{if(guest||busy)return;mode='retake';memories().then(m=>m.primeAudio(clip));enterCamera()};
 $('share').onclick=async()=>{
  if(guest||page!==13||!latest)return;
  const id=latest.id,stamp=epoch;

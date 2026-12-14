@@ -24,6 +24,7 @@ export function createSoundtrack(onState=()=>{}){
   return {audio,gain,url:null,level:0,played:false};
  });
  let target=null,paused=document.hidden,ramp=null,nextURL=null,frame=0,sequence=0,release=null,notice=0;
+ let opening=null,enabled=false;
  function volume(channel,value,schedule=true){
   channel.level=value;
   if(!channel.gain)channel.audio.volume=value;
@@ -39,6 +40,26 @@ export function createSoundtrack(onState=()=>{}){
  }
  function resumeContext(){
   if(context&&context.state!=='running')context.resume().catch(()=>{});
+ }
+ // Decode the opening track while the remaining assets load. The cover, not
+ // the loader, owns the first audible frame and the playback clock.
+ function prepareOpening(url){
+  if(sequence||!url)return;
+  opening=channels[0];
+  load(opening,url);
+  if(!paused)resumeContext();
+ }
+ function enableOpening(){
+  const deck=opening;
+  if(enabled||!deck?.gain||!deck.audio.paused)return;
+  // On WebKit, approval can belong to a particular media element. Use this
+  // real gesture for that same deck. Leave the gain down until cue() runs.
+  deck.audio.play().then(()=>{
+   if(opening!==deck)return;
+   deck.audio.pause();
+   deck.audio.currentTime=0;
+   enabled=true;
+  }).catch(()=>{}); // cue() retries and handles policy blocks when the cover appears.
  }
  function feedback(){
   if(target&&!paused&&context&&context.state!=='running')onState('blocked');
@@ -94,6 +115,7 @@ export function createSoundtrack(onState=()=>{}){
   update(ms?now:now+1);
  }
  function cue(url,ms=0,upcoming=null){
+  opening=null;
   nextURL=upcoming;
   if((target?.url??null)===url){
    if(!url&&!ms&&ramp){cancelAnimationFrame(frame);fade(0)}
@@ -119,7 +141,14 @@ export function createSoundtrack(onState=()=>{}){
   fade(ms);preload();return ready;
  }
  function unlock(){
-  if(paused||!target)return;
+  if(paused)return;
+  if(!sequence){
+   // A touch may arrive even before the first media blob is ready.
+   resumeContext();
+   enableOpening();
+   return;
+  }
+  if(!target)return;
   resumeContext();
   if(target.audio.paused){
    if(target.audio.error)target.audio.load();
@@ -137,7 +166,10 @@ export function createSoundtrack(onState=()=>{}){
   if(value){finish();for(const c of channels)c.audio.pause()}
   else unlock();
  }
- for(const type of ['touchend','click','keydown'])
+ for(const type of ['pointerup','touchend','click','keydown'])
   document.addEventListener(type,unlock,{capture:true,passive:true});
- return {cue,setPaused,retry};
+ function effect(play){
+  if(!paused&&context?.state==='running')play(context);
+ }
+ return {prepareOpening,cue,setPaused,retry,effect};
 }

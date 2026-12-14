@@ -16,7 +16,7 @@ function assetPath(reference, parent = 'index.html') {
 }
 
 // Limit complete response bodies in flight, including fonts and model stills.
-function replayReader(){
+function replayReader(signal){
  let active=0;
  const waiting=[];
  return async path=>{
@@ -24,10 +24,11 @@ function replayReader(){
   try{
    for(let attempt=0;attempt<2;attempt++){
     try{
-     const response=await fetch(new URL(path,appRoot),{cache:'no-cache'});
+     if(signal?.aborted)throw signal.reason;
+     const response=await fetch(new URL(path,appRoot),{cache:'no-cache',signal});
      if(response.ok)return await response.blob();
      if(response.status!==408&&response.status!==429&&response.status<500)break;
-    }catch(error){if(attempt)throw new Error('未能讀取 '+path,{cause:error})}
+    }catch(error){if(signal?.aborted)throw error;if(attempt)throw new Error('未能讀取 '+path,{cause:error})}
     if(!attempt)await new Promise(resolve=>setTimeout(resolve,250));
    }
    throw new Error('未能讀取專輯素材：'+path);
@@ -37,18 +38,23 @@ function replayReader(){
  };
 }
 
-function asData(blob) {
+function asData(blob,signal) {
   return new Promise((resolve, reject) => {
+    if(signal?.aborted)return reject(signal.reason);
     const reader = new FileReader();
+    const abort=()=>reader.abort();
+    signal?.addEventListener('abort',abort,{once:true});
+    reader.onloadend=()=>signal?.removeEventListener('abort',abort);
+    reader.onabort=()=>reject(signal.reason);
     reader.onload = () => resolve(reader.result);
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });
 }
 
-async function embeddedMedia(url) {
+async function embeddedMedia(url,signal) {
   if (typeof url === 'string' && url.startsWith('data:')) return url;
-  const response = await fetch(url);
+  const response = await fetch(url,{signal});
   if (!response.ok) throw new Error('未能讀取本次重溫嘅素材。');
   let blob=await response.blob();
   // Some static hosts label M4A as raw LATM. Offline data URLs need the MP4
@@ -56,13 +62,25 @@ async function embeddedMedia(url) {
   if(blob.type==='audio/mp4a-latm'&&await blob.slice(4,8).text()==='ftyp'){
     blob=blob.slice(0,blob.size,'audio/mp4');
   }
-  return asData(blob);
+  return asData(blob,signal);
 }
 
-async function selectedTracks(values, ids) {
+async function selectedTracks(values, ids,signal) {
   const tracks = Object.entries(values || {}).filter(([id, url]) => ids.test(id) && url);
-  const entries = await Promise.all(tracks.map(async ([id, url]) => [id, await embeddedMedia(url)]));
+  const entries = await Promise.all(tracks.map(async ([id, url]) => [id, await embeddedMedia(url,signal)]));
   return Object.fromEntries(entries);
+}
+
+// Keep the full soundtrack out of the HTML DOM and its UTF-16 serialization.
+// Encode one track at a time into the offline file, yielding between reads.
+async function songPacket(songs,signal) {
+  const chunks=[];
+  for(const [id,url] of Object.entries(songs||{})){
+    if(!/^[0-6]$/.test(id)||!url)continue;
+    const audio=await embeddedMedia(url,signal);
+    chunks.push(new Blob([chunks.length?',':'',JSON.stringify(id),':',jsonForScript(audio)]));
+  }
+  return new Blob(['{',...chunks,'}']);
 }
 
 async function replaceAsync(source, pattern, replace) {
@@ -103,14 +121,13 @@ function openOfflineAlbum() {
   document.body.append(entry);
 }
 
-// Returns a prepared File. The owner's Share button can pass it to Web Share under
-// a fresh user gesture, or offer a normal download where HTML attachments are unsupported.
-export async function shareReplay({photo, photos, songs}) {
-  if (!photo) throw new Error('影咗相先可以分享重溫版。');
-  const read=replayReader();
+// Prepare one reusable offline player before the share gesture. Split it at
+// the photo so retakes replace only a small data URL, never the whole album.
+export async function prepareReplay({photos,songs,signal}) {
+  const read=replayReader(signal);
   const resources = new Map();
   function asset(path) {
-    if (!resources.has(path)) resources.set(path, read(path).then(asData));
+    if (!resources.has(path)) resources.set(path, read(path).then(blob=>asData(blob,signal)));
     return resources.get(path);
   }
 
@@ -173,8 +190,8 @@ export async function shareReplay({photo, photos, songs}) {
   const entry = assetPath(entryNode.getAttribute('src'));
   entryNode.remove();
   const styleLinks = [...doc.querySelectorAll('link[rel="stylesheet"]')];
-  const [mainPhoto, trackPhotos, trackSongs] = await Promise.all([
-    embeddedMedia(photo), selectedTracks(photos,/^[1-5]$/), selectedTracks(songs,/^[0-6]$/),
+  const [trackPhotos, trackSongs] = await Promise.all([
+    selectedTracks(photos,/^[1-5]$/,signal), songPacket(songs,signal),
     collect(entry),
     ...styleLinks.map(async link => {
       const style = doc.createElement('style');
@@ -199,11 +216,26 @@ export async function shareReplay({photo, photos, songs}) {
   data.id = 'replay-package';
   data.type = 'application/json';
   data.textContent = jsonForScript({
-    entry, modules, assets, memory:{photo:mainPhoto, photos:trackPhotos, songs:trackSongs}
+    entry, modules, assets, memory:{photo:'@PATERSON_SHOT@', photos:trackPhotos, songs:'@PATERSON_MUSIC@'}
   });
   const bootstrap = doc.createElement('script');
   bootstrap.textContent = '(' + openOfflineAlbum.toString() + ')();';
   doc.body.append(data, bootstrap);
-  return new File(['<!doctype html>\n', doc.documentElement.outerHTML],
-    '百德新街二周目-炫彩記憶球.html', {type:'text/html'});
+  const parts=doc.documentElement.outerHTML.split(/"@PATERSON_(?:SHOT|MUSIC)@"/);
+  if(parts.length!==3)throw Error('未能識別重溫素材位置。');
+  return replayBuilder(new Blob(['<!doctype html>\n',parts[0]]),new Blob([parts[1],trackSongs,parts[2]]));
+}
+
+function replayBuilder(before,after){
+  return photo=>{
+    if(!photo?.startsWith('data:image/'))throw Error('影咗相先可以分享重溫版。');
+    return new File([before,jsonForScript(photo),after],
+      '百德新街二周目-炫彩記憶球.html',{type:'text/html'});
+  };
+}
+
+export async function shareReplay({photo,photos,songs}){
+  if(!photo)throw Error('影咗相先可以分享重溫版。');
+  const [build,picture]=await Promise.all([prepareReplay({photos,songs}),embeddedMedia(photo)]);
+  return build(picture);
 }

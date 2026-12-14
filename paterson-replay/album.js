@@ -1,9 +1,10 @@
 import {poseSettings} from './pose-settings.js?v=9.9';
-import {burstConfetti} from './confetti.js?v=9.4';
+import {burstConfetti} from './confetti.js?v=11.2';
+import {playShutter} from './shutter-sound.js?v=11.2';
 import {mountTilt} from './tilt.js?v=9.3';
 import {downloadMedia,loadAlbum} from './startup.js?v=11.0';
-import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=11.0';
-import {artworkURL,entranceDuration,printMaps} from './opening.js?v=11.1';
+import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=11.2';
+import {artworkURL,entranceDuration,printMaps} from './opening.js?v=11.2';
 import {mountFlowField} from './flow-field.js?v=9.5';
 import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt,captureFrame} from './scene-copy.js?v=10.2';
 import {story} from './story-data.js?v=9.4';
@@ -90,7 +91,7 @@ let proof=null,pendingShot=null;
 let finaleBurstPending=false;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let dateStart=null,dateFade=null;
-let finaleUrl='',takeHistory=[],shareFile=null,shareJob=null,memoryModule,captureTask=null;
+let takeHistory=[],memoryModule,captureTask=null;
 const memories=()=>memoryModule ||= import('./memories.js?v=11.0').catch(error=>{memoryModule=null;throw error});
 document.body.classList.toggle('guest',!!guest);
 let historyLoad;
@@ -134,15 +135,10 @@ function renderStill(n){const img=$('fallback');if(controller||n===0||n===8||n>1
  img.hidden=false;img.src=artworkURL('art/still-'+n+'.webp');img.alt=(pages[n]?.title||'取景框')+' · 三維模型';
  const stamp=epoch;
  if(Object.keys(photos).length && (n>=3&&n<=7||n===9)){
-   import('./print-fallback.js?v=11.1').then(m=>m.compositePrints(n,{...photos})).then(url=>{
+   import('./print-fallback.js?v=11.2').then(m=>m.compositePrints(n,{...photos})).then(url=>{
      if(!controller && stamp===epoch)img.src=url;
    }).catch(()=>{});
  }
-}
-function updateShareButton(){
- const preparing=!!shareJob&&shareJob.id===latest?.id;
- $('share').disabled=preparing;
- $('share').textContent=preparing?'準備緊…':'分享';
 }
 function textAt(n){
  if(n===2)return $('dateReel');
@@ -152,6 +148,7 @@ function textAt(n){
  return null;
 }
 function setPage(n,from=-1){
+ if(sharing.open&&n!==13)cancelShare();
  if(from===13&&n===0)controller?.fadeResult?.();
  const fadingDate=from===2&&n!==2&&!reduced&&$('dateReel').style.visibility==='visible';
  dateFade?.cancel();dateFade=null;
@@ -183,9 +180,9 @@ function setPage(n,from=-1){
  if(n===2){dateStart=null;$('dateReel').style.visibility='hidden';dateAt(0)}
  $('leaveRetake').hidden=n!==11||mode!=='retake';
  if(n===11){$('retry').hidden=true;$('shutter').hidden=true}
- if(n===10&&!guest&&!editing)loadHistory();
- if(!editing&&n===5&&!guest&&mode==='first')memories().then(m=>{if(page>=5&&page<=10&&mode==='first')m.warmFinale(clip,finaleUrl||m.defaultClip)});
- if(!editing&&n===10&&!guest&&mode==='first')memories().then(m=>{if(page===10&&mode==='first')m.warmFinale(clip,finaleUrl||m.defaultClip)});
+ if(n===10&&!guest&&!editing){loadHistory();warmReplay()}
+ if(!editing&&n===5&&!guest&&mode==='first')memories().then(m=>{if(page>=5&&page<=10&&mode==='first')m.warmFinale(clip,m.defaultClip)});
+ if(!editing&&n===10&&!guest&&mode==='first')memories().then(m=>{if(page===10&&mode==='first')m.warmFinale(clip,m.defaultClip)});
  const item=pages[n];
  if(item){heading(item,n);$('meta').textContent=item.meta;$('lines').replaceChildren(...item.lines.map(para));$('media').replaceChildren();
 
@@ -194,7 +191,7 @@ function setPage(n,from=-1){
    $('restart').textContent=guest?'重播':'重溫';
    for(const id of ['retake','share','showGallery'])$(id).hidden=!!guest;
    if(latest)controller?.printPhoto(latest.photo);
-   updateShareButton();
+   if(!guest&&!editing&&latest)warmReplay();
  }
  if(n<=10 && (from>10||n===0))controller?.printPhoto(null);
  $('cameraCue').hidden=n!==10||mode!=='first';
@@ -242,6 +239,7 @@ async function takePicture(){
  try{frame=captureFrame(cam)}catch{cameraRetry();return}
  // setPage releases the camera synchronously, before encoding the still or loading any model.
  setPage(12,11);
+ music?.effect(playShutter);
  const stamp=epoch;
  let m;
  try{m=await memories()}catch{
@@ -274,7 +272,7 @@ $('useShot').onclick=async()=>{
  clearReview();m.primeAudio(clip);processShot(m,shot.frame);
 };
 async function processShot(m,frame){
- const stamp=epoch,source=finaleUrl||m.defaultClip;
+ const stamp=epoch,source=m.defaultClip;
  $('proofTitle').textContent='';
  const lab=m.developPrint(frame,controller);proof=lab;
  const job=new AbortController();captureTask=job;
@@ -284,7 +282,7 @@ async function processShot(m,frame){
   if(clip.readyState<2||clip.getAttribute('src')!==source)await m.readyForCapture(clip,source);
   if(epoch!==stamp||job.signal.aborted)return;
   const photo=frame.toDataURL('image/jpeg',.9);
-  if(source===m.defaultClip)recipe=await m.headRecipe(frame);
+  recipe=await m.headRecipe(frame);
   if(epoch!==stamp||job.signal.aborted)return;
   const take=await m.compose({canvas:$('mixCanvas'),video:clip,photo,source,recipe,signal:job.signal,
    showProof:lab.reveal,onBlocked:play=>{
@@ -350,7 +348,7 @@ async function cameraEntry(id,acquisition){
      music?.cue(null,reduced?0:220);
      $('player').classList.add('shutter-close');await pause(reduced?0:220);
      $('player').classList.remove('shutter-close');if(id!==askId)return;
-     music?.cue(null,0);controller?.printPhoto(latest.photo);$('stillFrame').src=latest.photo;$('stillFrame').hidden=false;
+     music?.cue(null,0);music?.effect(playShutter);controller?.printPhoto(latest.photo);$('stillFrame').src=latest.photo;$('stillFrame').hidden=false;
      $('replayHint').textContent=shakePrompt;await developSavedPrint(settings=>controller?.developPhoto(settings),()=>id===askId&&page===11);
      if(id===askId&&page===11)setPage(13,11);return;
    }
@@ -393,42 +391,76 @@ $('leaveRetake').onclick=previous;
 $('cameraCue').onclick=advance;$('advance').onclick=advance;$('retry').onclick=enterCamera;$('shutter').onclick=takePicture;
 $('restart').onclick=()=>{if(busy)return;mode=guest?'guest':'replay';afterTextExit(()=>setPage(0,13),0)};
 $('retake').onclick=()=>{if(guest||busy)return;mode='retake';memories().then(m=>m.primeAudio(clip));enterCamera()};
-$('share').onclick=async()=>{
- if(guest||page!==13||!latest)return;
- const id=latest.id,stamp=epoch;
- if(shareFile?.memoryId!==id){
-  if(shareJob?.id===id)return;
-  const job={id},input={photo:latest.photo,photos:{...photos},songs:{...songs}};
-  shareJob=job;updateShareButton();
-  try{
-   const {shareReplay}=await import('./share-replay.js?v=10.2');
-   const file=await shareReplay(input);
-   if(shareJob!==job||latest?.id!==id)return;
-   shareFile=file;shareFile.memoryId=id;
-  }catch(error){
-   console.warn('重溫檔準備失敗',error);
-   if(shareJob===job&&page===13&&epoch===stamp)showToast('share-prepare','未能整好分享檔，撳「分享」再試。');
-   return;
-  }finally{
-   if(shareJob===job)shareJob=null;
-   if(page===13)updateShareButton();
-  }
-  if(page!==13||epoch!==stamp)return;
-  // Safari needs a fresh tap if the file took longer than a user gesture lasts.
-  if(navigator.userActivation&&!navigator.userActivation.isActive){
-   $('share').textContent='分享重溫檔';return;
-  }
+// Preparing the shared player is local. Only a tap can hand the current
+// photograph to the system share sheet, and cancellation invalidates that tap.
+const sharing=$('sharing');
+let replayJob=null,shareAttempt=null;
+function warmReplay(){
+ if(replayJob)return replayJob;
+ const job={abort:new AbortController()};
+ replayJob=job;
+ job.ready=import('./share-replay.js?v=11.2').then(m=>
+  m.prepareReplay({photos,songs,signal:job.abort.signal})
+ ).then(build=>job.build=build).catch(error=>{
+  if(replayJob===job)replayJob=null;
+  if(!job.abort.signal.aborted)console.warn('未能準備重溫檔',error);
+  return null;
+ });
+ return job;
+}
+function closeShare(){
+ shareAttempt=null;
+ if(sharing.open)sharing.close();
+}
+function cancelShare(){
+ if(shareAttempt&&replayJob&&!replayJob.build){
+  replayJob.abort.abort();replayJob=null;
  }
+ closeShare();
+}
+function shareStatus(message,action=''){
+ sharing.setAttribute('aria-busy',String(!action));
+ $('shareStatus').textContent=message;
+ $('shareAgain').hidden=!action;
+ $('shareAgain').textContent=action;
+ if(!sharing.open)sharing.showModal();
+}
+function downloadReplay(file){
+ const url=URL.createObjectURL(file),link=document.createElement('a');
+ link.href=url;link.download=file.name;link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+async function openShare(){
+ if(guest||page!==13||!latest||shareAttempt)return;
+ const id=latest.id,job=warmReplay(),token={};
+ shareAttempt=token;
+ const current=()=>shareAttempt===token&&latest?.id===id&&page===13&&sharing.open;
+ shareStatus('準備緊重溫檔…');
  try{
-  if(navigator.canShare?.({files:[shareFile]})){
-   await navigator.share({files:[shareFile],title:'百德新街二周目'});
-  }else{
-   const url=URL.createObjectURL(shareFile),a=document.createElement('a');
-   a.href=url;a.download=shareFile.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
-   showToast('share-exported','已匯出重溫檔。');
+  // Fast path stays on the original tap, even after a retake.
+  const build=job.build||await job.ready;
+  if(!current())return;
+  if(!build){shareStatus('未能整好重溫檔','再試一次');return}
+  const file=build(latest.photo);
+  if(!navigator.share||(navigator.canShare&&!navigator.canShare({files:[file]}))){
+   downloadReplay(file);closeShare();return;
   }
- }catch(error){if(error.name!=='AbortError')showToast('share-failed','分享檔已整好，撳「分享」再試。')}
-};
+  shareStatus('開緊分享選單…');
+  await navigator.share({files:[file],title:'百德新街二周目'});
+  if(current())closeShare();
+ }catch(error){
+  if(!current())return;
+  if(error.name==='AbortError'){closeShare();return}
+  if(error.name==='NotAllowedError'&&job.build){
+   shareStatus('重溫檔準備好喇','開啟分享選單');
+  }else shareStatus('未能分享重溫檔','再試一次');
+ }finally{if(shareAttempt===token)shareAttempt=null}
+}
+$('share').onclick=openShare;
+$('shareAgain').onclick=openShare;
+$('cancelShare').onclick=cancelShare;
+sharing.addEventListener('cancel',e=>{e.preventDefault();cancelShare()});
+window.addEventListener('pagehide',cancelShare);
 let historyUrl='',historyRun=null,activeTake=null,libraryScroll=0;
 function endHistory(){
  historyRun?.abort();historyRun=null;const v=$('historyClip');v.pause();v.removeAttribute('src');v.load();
@@ -495,16 +527,9 @@ window.addEventListener('wheel',event=>{
  wheelSum+=event.deltaY*(event.deltaMode===1?16:1);
  if(!wheelUsed&&Math.abs(wheelSum)>55){wheelUsed=true;if(wheelSum>0)advance();else previous()}
 },{passive:true});
-document.addEventListener('keydown',e=>{if(editing||drawer.open||e.repeat)return;if(page>=14 && (e.key==='Escape'||e.key==='ArrowLeft')){e.preventDefault();libraryBack();return}if(e.target.closest('button,input,video'))return;if(['ArrowRight','ArrowDown',' '].includes(e.key)){e.preventDefault();advance()}if(e.key==='ArrowLeft'||e.key==='ArrowUp'){e.preventDefault();previous()}});
+document.addEventListener('keydown',e=>{if(editing||drawer.open||sharing.open||e.repeat)return;if(page>=14 && (e.key==='Escape'||e.key==='ArrowLeft')){e.preventDefault();libraryBack();return}if(e.target.closest('button,input,video'))return;if(['ArrowRight','ArrowDown',' '].includes(e.key)){e.preventDefault();advance()}if(e.key==='ArrowLeft'||e.key==='ArrowUp'){e.preventDefault();previous()}});
 $('menu').onclick=()=>{if(busy)return;drawer.showModal();syncAdvance()};$('close').onclick=()=>drawer.close();drawer.addEventListener('close',()=>{prevTime=performance.now();syncAdvance()});
-[[0,'封面'],[1,'打開唱片盒'],...story.tracks.map(t=>[t.track+2,'0'+t.track+'　'+t.title]),[8,pages[8].title],[9,pages[9].title],[10,'06　炫彩記憶球']].forEach(([n,title])=>{const b=document.createElement('button');b.textContent=title;b.onclick=()=>{drawer.close();if(n!==page)navigate(n)};$('entries').append(b)});
-$('files').onchange=e=>{
- if(guest)return;let matched=0;for(const f of e.target.files){const match=f.name.match(/^0?([1-6])\.[^.]+$/);if(!match)continue;const n=Number(match[1]);let target;
- if(n===6&&f.type.startsWith('video/')){if(finaleUrl)URL.revokeObjectURL(finaleUrl);finaleUrl=URL.createObjectURL(f)}
- else{if(n>5)continue;if(f.type.startsWith('audio/'))target=songs;else if(f.type.startsWith('image/'))target=photos;else continue;
- if(target[n])URL.revokeObjectURL(target[n]);target[n]=URL.createObjectURL(f);if(target===photos)controller?.photo(n,target[n])}
- matched++}if(matched){shareFile=null;shareJob=null}e.target.value='';showToast(matched?'import-ready':'import-failed',matched?'已載入 '+matched+' 個素材。':'請檢查素材檔名。');if(page>=0&&page<=10){setPage(page)}
-};
+[[0,'百德新街二周目'],[1,'曲目表'],...story.tracks.map(t=>[t.track+2,'0'+t.track+'　'+t.title]),[8,'某种预感'],[9,'猿粪'],[10,'06　炫彩記憶球']].forEach(([n,title])=>{const b=document.createElement('button');b.textContent=title;b.onclick=()=>{drawer.close();if(n!==page)navigate(n)};$('entries').append(b)});
 function tilt(x,y,direct=false){
  if(controller){controller.aim(x,y,direct);return}
  if(!reduced){stage.style.setProperty('--yaw',Math.max(-1,Math.min(1,x))*5+'deg');stage.style.setProperty('--pitch',Math.max(-1,Math.min(1,y))*4+'deg')}
@@ -567,12 +592,12 @@ async function prepareDisplay(){
  }
  if(!controller){
    try{
-     const {gallery}=await import('./display.js?v=11.1');
+     const {gallery}=await import('./display.js?v=11.2');
      controller=gallery(stage,poses,editing);
      document.body.classList.add('live-model');
    }catch(error){
      console.info('使用三維模型定格預覽',error.message);
-     const {flatGallery}=await import('./still-display.js?v=11.1');
+     const {flatGallery}=await import('./still-display.js?v=11.2');
      controller=flatGallery(stage,poses);
    }
    for(const [n,url] of Object.entries(photos))controller.photo(Number(n),url);
@@ -588,6 +613,7 @@ if(guest||editing){
 }else{
  const tasks=Object.entries(albumMusic).map(([id,url])=>async progress=>{
    songs[id]=await downloadMedia(url,'audio/mp4',progress);
+   if(id==='0'&&start===0)music.prepareOpening(songs[id]);
  });
  tasks.push(prepareDisplay,async progress=>{
    const m=await memories();

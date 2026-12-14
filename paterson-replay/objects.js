@@ -1,4 +1,4 @@
-import {artworkURL,printMaps} from './opening.js?v=11.1';
+import {artworkURL,printMaps} from './opening.js?v=11.2';
 import * as T from './vendor/three.module.js';
 import {story} from './story-data.js?v=9.4';
 
@@ -24,11 +24,11 @@ function coverTexture(){return texture(900,900,(g,w,h)=>{
  g.fillStyle='#f6a7d2';g.fillRect(0,0,w,h);g.fillStyle='#c9fe35';g.fillRect(0,0,w,95);
  type(g,'PATERSON STREET',32,62,42,ink,950);type(g,'2026',735,62,42,ink,900);
  contour(g,560,495,403,ink);
- g.save();g.translate(28,64);g.rotate(-.045);
+ g.save();g.translate(32,65);
  // Leave a narrow ink knockout where the headline crosses the line work.
- g.font='950 145px "Recap Latin", Arial, "PingFang HK", sans-serif';
+ g.font='950 140px "Recap Latin", Arial, "PingFang HK", sans-serif';
  g.lineJoin='round';g.lineWidth=8;g.strokeStyle='#f6a7d2';g.fillStyle='#241534';
- for(const [label,x,y] of [['百德新街',7,177],['二周目',4,310]]){
+ for(const [label,x,y] of [['百德新街',0,168],['二周目',0,317]]){
    g.strokeText(label,x,y);g.fillText(label,x,y);
  }
  g.restore();

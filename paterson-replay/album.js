@@ -1,10 +1,11 @@
 import {poseSettings} from './pose-settings.js?v=9.9';
-import {burstConfetti} from './confetti.js?v=11.2';
-import {playShutter} from './shutter-sound.js?v=11.2';
+import {burstConfetti} from './confetti.js?v=11.3';
+import {loadShutter,playShutter} from './shutter-sound.js?v=11.3';
+import {readReplay,replayURL} from './share-replay.js?v=11.3';
 import {mountTilt} from './tilt.js?v=9.3';
-import {downloadMedia,loadAlbum} from './startup.js?v=11.0';
-import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=11.2';
-import {artworkURL,entranceDuration,printMaps} from './opening.js?v=11.2';
+import {prepareCameraAssets} from './startup.js?v=11.3';
+import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=11.3';
+import {artworkURL,entranceDuration} from './opening.js?v=11.2';
 import {mountFlowField} from './flow-field.js?v=9.5';
 import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt,captureFrame} from './scene-copy.js?v=10.2';
 import {story} from './story-data.js?v=9.4';
@@ -33,11 +34,11 @@ const pages=[
  {title:'',meta:'',lines:story.finale}
 ];
 $('albumNote').textContent=story.sleeveNote;
-const guest=window.PATERSON_SHARED||null;
+const guest=readReplay();
 const editing=!guest&&new URLSearchParams(location.search).get('layout')==='1';
 const poses=poseSettings();
 if(editing){document.body.classList.add('pose-edit');$('player').inert=true}
-const photos={...guest?.photos},songs=guest?{...guest.songs}:{...albumMusic};
+const songs=albumMusic;
 const music=editing?null:createSoundtrack(state=>{
  const button=$('sound');
  button.hidden=!state;
@@ -46,7 +47,7 @@ const music=editing?null:createSoundtrack(state=>{
 $('sound').onclick=()=>music?.retry();
 function cuePage(n,duration){
  const track=sceneSong(n,mode);
- const next=track!==null&&track<6?songs[track+1]:null;
+ const next=n===2?songs[1]:track!==null&&track<6?songs[track+1]:null;
  return music?.cue(songs[track]||null,duration,next);
 }
 const dateLabels=[];
@@ -133,12 +134,7 @@ function renderStill(n){const img=$('fallback');if(controller||n===0||n===8||n>1
  const z=$('stageWrap').getBoundingClientRect(),size=Math.min(z.width,z.height)*(n===6?1.25:1);
  Object.assign(img.style,{width:size+'px',height:size+'px',left:(z.left+(z.width-size)/2)+'px',top:(z.top+(z.height-size)/2)+'px'});
  img.hidden=false;img.src=artworkURL('art/still-'+n+'.webp');img.alt=(pages[n]?.title||'取景框')+' · 三維模型';
- const stamp=epoch;
- if(Object.keys(photos).length && (n>=3&&n<=7||n===9)){
-   import('./print-fallback.js?v=11.2').then(m=>m.compositePrints(n,{...photos})).then(url=>{
-     if(!controller && stamp===epoch)img.src=url;
-   }).catch(()=>{});
- }
+
 }
 function textAt(n){
  if(n===2)return $('dateReel');
@@ -160,7 +156,7 @@ function setPage(n,from=-1){
  clearToast();$('replayHint').textContent='';
  epoch++;busy=false;clock=0;prevTime=performance.now();
  if(n!==11)stopCamera();
- cuePage(n,from<0||n===12||n===15||n===11&&mode==='retake'?0:entranceDuration(n));
+ cuePage(n,n===2?1120:from<0||n===12||n===15||n===11&&mode==='retake'?0:entranceDuration(n));
  if(n!==12&&pendingShot)clearReview();
  if(n!==12&&proof){captureTask?.abort();proof.close();proof=null}
  page=n;document.body.dataset.page=n;
@@ -180,9 +176,8 @@ function setPage(n,from=-1){
  if(n===2){dateStart=null;$('dateReel').style.visibility='hidden';dateAt(0)}
  $('leaveRetake').hidden=n!==11||mode!=='retake';
  if(n===11){$('retry').hidden=true;$('shutter').hidden=true}
- if(n===10&&!guest&&!editing){loadHistory();warmReplay()}
- if(!editing&&n===5&&!guest&&mode==='first')memories().then(m=>{if(page>=5&&page<=10&&mode==='first')m.warmFinale(clip,m.defaultClip)});
- if(!editing&&n===10&&!guest&&mode==='first')memories().then(m=>{if(page===10&&mode==='first')m.warmFinale(clip,m.defaultClip)});
+ if(n===10&&!guest&&!editing){loadHistory();refreshCameraButton()}
+ if(!editing&&n===10&&!guest&&mode==='first'&&captureReady)memories().then(m=>m.prepareClip(clip,m.defaultClip));
  const item=pages[n];
  if(item){heading(item,n);$('meta').textContent=item.meta;$('lines').replaceChildren(...item.lines.map(para));$('media').replaceChildren();
 
@@ -191,7 +186,7 @@ function setPage(n,from=-1){
    $('restart').textContent=guest?'重播':'重溫';
    for(const id of ['retake','share','showGallery'])$(id).hidden=!!guest;
    if(latest)controller?.printPhoto(latest.photo);
-   if(!guest&&!editing&&latest)warmReplay();
+   if(!guest&&!editing&&latest)prepareShare();
  }
  if(n<=10 && (from>10||n===0))controller?.printPhoto(null);
  $('cameraCue').hidden=n!==10||mode!=='first';
@@ -207,10 +202,10 @@ function afterTextExit(action,destination){
  const fade=fadeCopy(text,page===13?360:210);
  const exit=fade?(page===13?360:210):0;
  const entrance=reduced||destination===11&&mode==='retake'?0:entranceDuration(destination);
- const song=destination===undefined?null:cuePage(destination,exit+entrance);
+ const song=destination===2||destination===undefined?null:cuePage(destination,exit+entrance);
  busy=true;syncAdvance();const stamp=epoch;
- // Commit the new scene once its chosen song is playing and the exit has finished.
- Promise.all([fade?.finished,song]).then(()=>{
+ // Start decoding at the exit cue, but never trap a silent phone between pages.
+ Promise.all([fade?.finished,song&&Promise.race([song,pause(450)])]).then(()=>{
   if(epoch!==stamp)return;
   busy=false;action();
  }).finally(()=>{fade?.cancel();if(epoch===stamp)busy=false});
@@ -383,77 +378,76 @@ function canAdvance(){
 }
 function syncAdvance(){
  const disabled=!canAdvance();
- if($('advance').disabled!==disabled){$('advance').disabled=disabled;$('cameraCue').disabled=disabled}
+ const preparing=page===10&&mode==='first'&&!captureReady;
+ const nextDisabled=disabled||preparing,shotDisabled=disabled||(preparing&&!!capturePending);
+ if($('advance').disabled!==nextDisabled)$('advance').disabled=nextDisabled;
+ if($('cameraCue').disabled!==shotDisabled)$('cameraCue').disabled=shotDisabled;
 }
-function advance(){if(!canAdvance())return;if(page===10){if(!guest)memories().then(m=>m.primeAudio(clip));enterCamera();return}if(page>=0&&page<10&&page!==2)navigate(page+1)}
+function advance(){
+ if(!canAdvance())return;
+ if(page<10){navigate(page+1);return}
+ if(mode==='first'){
+  if(!captureReady){prepareCapture();return}
+  memories().then(m=>m.primeAudio(clip));
+ }
+ enterCamera();
+}
 function previous(){if(busy)return;if(page===14||page===15){libraryBack();return}if(page===12&&pendingShot){if(latest)setPage(13,12);else{mode='first';setPage(10,12)}return}if(page===13){mode=guest?'guest':'replay';afterTextExit(()=>setPage(10,13),10);return}if(page===11){if(mode==='retake'&&latest){setPage(13,11);return}if(!guest&&!latest)mode='first';setPage(10,11);return}if(page>0&&page<=10&&canAdvance())navigate(page-1)}
 $('leaveRetake').onclick=previous;
 $('cameraCue').onclick=advance;$('advance').onclick=advance;$('retry').onclick=enterCamera;$('shutter').onclick=takePicture;
 $('restart').onclick=()=>{if(busy)return;mode=guest?'guest':'replay';afterTextExit(()=>setPage(0,13),0)};
 $('retake').onclick=()=>{if(guest||busy)return;mode='retake';memories().then(m=>m.primeAudio(clip));enterCamera()};
-// Preparing the shared player is local. Only a tap can hand the current
-// photograph to the system share sheet, and cancellation invalidates that tap.
 const sharing=$('sharing');
-let replayJob=null,shareAttempt=null;
-function warmReplay(){
- if(replayJob)return replayJob;
- const job={abort:new AbortController()};
- replayJob=job;
- job.ready=import('./share-replay.js?v=11.2').then(m=>
-  m.prepareReplay({photos,songs,signal:job.abort.signal})
- ).then(build=>job.build=build).catch(error=>{
-  if(replayJob===job)replayJob=null;
-  if(!job.abort.signal.aborted)console.warn('未能準備重溫檔',error);
+let prepared=null,shareAttempt=null;
+function prepareShare(){
+ if(prepared?.id===latest.id)return prepared;
+ const item={id:latest.id};
+ prepared=item;
+ item.ready=replayURL(latest.photo).then(url=>item.url=url).catch(()=>{
+  if(prepared===item)prepared=null;
   return null;
  });
- return job;
-}
-function closeShare(){
- shareAttempt=null;
- if(sharing.open)sharing.close();
+ return item;
 }
 function cancelShare(){
- if(shareAttempt&&replayJob&&!replayJob.build){
-  replayJob.abort.abort();replayJob=null;
- }
- closeShare();
+ shareAttempt=null;
+ if(sharing.open)sharing.close();
+ $('shareURL').value='';
 }
-function shareStatus(message,action=''){
- sharing.setAttribute('aria-busy',String(!action));
+function shareStatus(message,action='',url=''){
+ sharing.setAttribute('aria-busy',String(!action&&!url));
  $('shareStatus').textContent=message;
  $('shareAgain').hidden=!action;
  $('shareAgain').textContent=action;
+ $('shareURL').hidden=!url;
+ $('shareURL').value=url;
  if(!sharing.open)sharing.showModal();
-}
-function downloadReplay(file){
- const url=URL.createObjectURL(file),link=document.createElement('a');
- link.href=url;link.download=file.name;link.click();
- setTimeout(()=>URL.revokeObjectURL(url),60000);
+ if(url)$('shareURL').select();
 }
 async function openShare(){
  if(guest||page!==13||!latest||shareAttempt)return;
- const id=latest.id,job=warmReplay(),token={};
+ const job=prepareShare(),token={};
  shareAttempt=token;
- const current=()=>shareAttempt===token&&latest?.id===id&&page===13&&sharing.open;
- shareStatus('準備緊重溫檔…');
+ const current=()=>shareAttempt===token&&latest?.id===job.id&&page===13&&sharing.open;
+ shareStatus('準備緊重溫連結…');
  try{
-  // Fast path stays on the original tap, even after a retake.
-  const build=job.build||await job.ready;
+  const url=job.url||await job.ready;
   if(!current())return;
-  if(!build){shareStatus('未能整好重溫檔','再試一次');return}
-  const file=build(latest.photo);
-  if(!navigator.share||(navigator.canShare&&!navigator.canShare({files:[file]}))){
-   downloadReplay(file);closeShare();return;
-  }
-  shareStatus('開緊分享選單…');
-  await navigator.share({files:[file],title:'百德新街二周目'});
-  if(current())closeShare();
+  if(!url){shareStatus('未能整好重溫連結','再試一次');return}
+  const data={url,title:'百德新街二周目'};
+  if(navigator.share&&(!navigator.canShare||navigator.canShare(data))){
+   shareStatus('開緊分享選單…');
+   await navigator.share(data);
+  }else if(navigator.clipboard?.writeText){
+   await navigator.clipboard.writeText(url);
+   if(current())shareStatus('已複製重溫連結','',url);
+   return;
+  }else{shareStatus('長撳複製重溫連結','',url);return}
+  if(current())cancelShare();
  }catch(error){
   if(!current())return;
-  if(error.name==='AbortError'){closeShare();return}
-  if(error.name==='NotAllowedError'&&job.build){
-   shareStatus('重溫檔準備好喇','開啟分享選單');
-  }else shareStatus('未能分享重溫檔','再試一次');
+  if(error.name==='AbortError'){cancelShare();return}
+  shareStatus('長撳複製重溫連結',navigator.share?'開啟分享選單':'',job.url);
  }finally{if(shareAttempt===token)shareAttempt=null}
 }
 $('share').onclick=openShare;
@@ -575,59 +569,55 @@ function tick(now){
 }
 const query=new URLSearchParams(location.search);
 const start=guest?0:query.get('scene')==='memory'?9:query.get('scene')==='06'?10:0;
-async function decodeImages(sources){
- await Promise.all([...new Set(sources)].map(src=>{
-   const image=new Image();image.src=src;return image.decode();
- }));
+// Camera resources run independently of the first interactive screen.
+// Never ask for the lens until the model and movie are usable.
+let capturePending=null,captureReady=false,captureProgress=0;
+function refreshCameraButton(){
+ if(page!==10||mode!=='first')return;
+ $('cameraCue').textContent=captureReady?'開相機，拍低呢一幕':
+  capturePending?(captureProgress?'準備緊相機… '+captureProgress+'%':'準備緊相機…'):'再試載入相機';
 }
-async function prepareDisplay(){
- await Promise.all([document.fonts.load('800 18px "Recap Latin"','TRACK 06'),
-   document.fonts.load('24px "Paterson Event"','百德新街')]);
- if(!guest&&!editing){
-   const background=getComputedStyle(document.querySelector('.inkfield')).backgroundImage;
-   const backdrop=/^url\(["']?(.+?)["']?\)$/.exec(background)?.[1];
-   const textures=['art/acrylic-004.webp','art/easy-ride.jpg',artworkURL('art/track-lettering.webp'),...Object.values(printMaps)];
-   if(backdrop)textures.push(backdrop);
-   await decodeImages(textures);
- }
- if(!controller){
-   try{
-     const {gallery}=await import('./display.js?v=11.2');
-     controller=gallery(stage,poses,editing);
-     document.body.classList.add('live-model');
-   }catch(error){
-     console.info('使用三維模型定格預覽',error.message);
-     const {flatGallery}=await import('./still-display.js?v=11.2');
-     controller=flatGallery(stage,poses);
-   }
-   for(const [n,url] of Object.entries(photos))controller.photo(Number(n),url);
-   $('fallback').hidden=true;
- }
- if(!guest&&!editing&&!document.body.classList.contains('live-model')){
-   await decodeImages([...Array.from(stage.querySelectorAll('img[src]'),img=>img.src),
-     ...[3,4,5,6,7].map(n=>artworkURL('art/still-'+n+'.webp'))]);
- }
+function prepareCapture(){
+ if(guest||editing||capturePending||captureReady)return;
+ capturePending=memories().then(m=>prepareCameraAssets(m,value=>{
+  captureProgress=value;refreshCameraButton();
+ })).then(m=>{
+  captureReady=true;
+  if(page===10&&mode==='first')m.prepareClip(clip,m.defaultClip);
+ }).catch(error=>console.warn('相機素材載入中斷',error))
+ .finally(()=>{capturePending=null;refreshCameraButton();syncAdvance()});
+ refreshCameraButton();syncAdvance();
 }
-if(guest||editing){
- await prepareDisplay();
-}else{
- const tasks=Object.entries(albumMusic).map(([id,url])=>async progress=>{
-   songs[id]=await downloadMedia(url,'audio/mp4',progress);
-   if(id==='0'&&start===0)music.prepareOpening(songs[id]);
- });
- tasks.push(prepareDisplay,async progress=>{
-   const m=await memories();
-   m.setPreparedClip(await downloadMedia(m.defaultClip,'video/mp4',progress));
- },async progress=>{
-   const m=await memories();
-   await m.preparePortrait(progress);
- });
- await loadAlbum(tasks);
+const boot=window.coverBoot;
+const display=import('./display.js?v=11.2').catch(()=>null);
+if(!editing&&start===0)music.prepareOpening(songs[0]);
+await boot.styles;
+boot.report(52);
+const fonts=Promise.allSettled([document.fonts.load('800 18px "Recap Latin"','TRACK 06'),
+ document.fonts.load('24px "Paterson Event"','百德新街')]).then(()=>boot.report(67));
+const view=await display;
+boot.report(78);
+await Promise.race([fonts,pause(1500)]);
+try{
+ if(!view)throw Error('未能開啟立體預覽');
+ controller=view.gallery(stage,poses,editing);
+ document.body.classList.add('live-model');
+}catch(error){
+ console.info('使用三維模型定格預覽',error.message);
+ const {flatGallery}=await import('./still-display.js?v=11.2');
+ controller=flatGallery(stage,poses);
 }
+boot.report(94);
+await new Promise(resolve=>requestAnimationFrame(resolve));
+boot.ready();
 $('albumLoader').hidden=true;
 $('player').inert=editing;
 setPage(start);mountFlowField();requestAnimationFrame(tick);
-if(!editing&&!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);
+music?.prepareEffect(loadShutter);
+if(!editing&&!guest){
+ prepareCapture();
+ if(location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);
+}
 
 if(editing){
  const {mountPoseEditor}=await import('./pose-editor.js?v=9.9');

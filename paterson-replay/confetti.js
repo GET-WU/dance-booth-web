@@ -1,116 +1,115 @@
-// Two side cannons, then a lighter second volley. Lengths are CSS pixels.
+// A pair of compressed-air jets. Positions are in screen pixels at z=0.
+// Paper flutters broadside on descent; each streamer is a flexible chain
+// with its own inertia, drag and length constraints, not a painted trail.
 export function burstConfetti(){
  const layer=document.createElement('canvas');
  layer.className='finale-confetti';layer.setAttribute('aria-hidden','true');
  const ctx=layer.getContext('2d');
  if(!ctx)return;
  document.body.append(layer);
- const {width,height}=layer.getBoundingClientRect();
- if(!width||!height){layer.remove();return}
- const dpr=Math.min(devicePixelRatio||1,2);
- layer.width=Math.round(width*dpr);layer.height=Math.round(height*dpr);
- ctx.scale(dpr,dpr);
- // Foil face, coloured reverse and the glint where a fold catches the light.
- const foil=[
-  ['#ff5478','#d73265','#ffdaeb'],['#ff9246','#e65a35','#ffe3a5'],
-  ['#ffcddd','#ed66ae','#fff5fa'],['#b290ff','#7953df','#eadfff'],
-  ['#68d9ff','#4c82f8','#dbfaff'],['#ffe075','#ff992d','#fff5c5'],
-  ['#e0ff64','#78dc9b','#f6ffe2'],['#ff70da','#c83aab','#ffddeb']
+ const {width:w,height:h}=layer.getBoundingClientRect();
+ const dpr=Math.min(devicePixelRatio||1,2),focal=h*1.35;
+ layer.width=w*dpr;layer.height=h*dpr;ctx.scale(dpr,dpr);
+ // Three tones of the same foil, from the reverse to the specular glint.
+ const palette=[
+  ['#bf1f58','#ff4871','#ffbac6'],['#df541d','#ff9145','#ffdb97'],
+  ['#b45bc2','#f39ad6','#ffecfb'],['#5942c5','#9770ff','#ddccff'],
+  ['#3365c3','#56ceff','#c4f7ff'],['#c48219','#ffcf49','#fff8cb'],
+  ['#62ab58','#c3f953','#faffd6']
  ];
- const range=(lo,hi)=>lo+Math.random()*(hi-lo);
- const unit=Math.min(1.4,Math.max(.78,width/390));
- const gravity=height*1.18,launchY=height*.6;
- const pieces=[];
- for(const direction of [-1,1]){
-  for(let i=0;i<80;i++){
-   const ribbon=i%6===0,second=i>=58;
-   const fan=(i%10+Math.random())/10;
-   const scale=range(.58,1.1)*unit;
-   const x=direction>0?-8:width+8,y=launchY+range(-12,12);
-   const vx=direction*width*range(1.08,2.33)*(1.19-.61*fan);
-   const vy=-height*(.27+fan*1.43)*range(.8,1.15);
-   const length=(ribbon?range(61,117):range(7,15))*scale;
-   const steps=14,link=length/steps;
-   const trail=ribbon?Array.from({length:steps+1},(_,j)=>({x:x-direction*j*link,y,vx:0,vy:0})):null;
-   pieces.push({x,y,vx,vy,trail,link,length,
-    start:(second?.20:0)+range(0,second?.1:.075),life:range(1.65,2.65),
-    phase:range(0,Math.PI*2),roll:range(7,15),angle:range(0,Math.PI),
-    spin:range(-8,8),drag:range(1.7,2.55),width:(ribbon?range(3.4,6.1):range(4,10))*scale,
-    colour:foil[(i+(direction>0?3:0))%foil.length]});
+ const rand=(a,b)=>a+Math.random()*(b-a),turn=Math.PI*2;
+ const scale=Math.min(1.45,Math.max(.8,w/390)),parts=[];
+ for(const side of [1,-1]){
+  for(let i=0;i<85;i++){
+   const ribbon=i%10===0,phase=rand(0,turn),mass=rand(.72,1.35);
+   const span=rand(.52,1.16)*scale;
+   const count=ribbon?16:1,length=(ribbon?rand(60,106):rand(7,15))*span;
+   const angle=rand(.21,1.14),speed=rand(1.42,2.23);
+   const vx=side*w*speed*Math.cos(angle)*1.54,vy=-h*speed*Math.sin(angle)*1.24;
+   const x=side===1?-6:w+6,y=h*rand(.61,.65),z=rand(-.13,.08)*h;
+   const len=length/count,dx=len*vx/Math.hypot(vx,vy),dy=len*vy/Math.hypot(vx,vy);
+   const nodes=Array.from({length:count},(_,j)=>({
+    x:x-j*dx,y:y-j*dy,ox:0,oy:0,vx:vx*(1-j*.016),vy:vy*(1-j*.016)
+   }));
+   parts.push({nodes,z,vz:rand(-.8,1.15)*h,phase,mass,len,length,
+    width:span*(ribbon?rand(3,5.2):rand(4,8)),angle:rand(0,turn),
+    roll:rand(6,14),spin:rand(-16,16),colour:palette[i%palette.length],
+    delay:rand(0,.09)+(side<0?.026:0),done:false});
   }
  }
- // A light strip trails its weighted tip. Each joint lags and catches a different
- // crosswind; constraining each link keeps the strip from stretching at launch.
- function follow(p,dt,phase){
-  const points=p.trail;
-  points[0].x=p.x;points[0].y=p.y;
-  const damping=Math.exp(-6*dt);
-  for(let i=1;i<points.length;i++){
-   const a=points[i-1],b=points[i];
-   const curl=phase-i*.83;
-   const dx=b.x+(b.vx+dt*1350*Math.sin(curl))*dt-a.x;
-   const dy=b.y+(b.vy+dt*(gravity+710*Math.cos(curl)))*dt-a.y;
-   const k=p.link/Math.max(.001,Math.sqrt(dx*dx+dy*dy));
-   const x=a.x+dx*k,y=a.y+dy*k;
-   b.vx=(x-b.x)/dt*damping;b.vy=(y-b.y)/dt*damping;
-   b.x=x;b.y=y;
+ function move(p,t,dt){
+  const nodes=p.nodes,n=nodes.length;
+  const flutter=p.phase+t*p.roll;
+  p.z+=p.vz*dt;p.vz*=Math.exp(-3.25*dt);
+  p.angle+=dt*(p.spin/(1+4*t)+Math.sin(flutter)*2.9);
+  for(let i=0;i<n;i++){
+   const a=nodes[i],phi=flutter-i*.42;
+   a.ox=a.x;a.oy=a.y;
+   const falling=a.vy>0;
+   // A shared air current moves nearby pieces together. Vary the exposed
+   // surface with the fold angle, with extra lift as the paper turns over.
+   const breeze=w*(.10*Math.sin(3.8*t+a.y*.008)+.065*Math.cos(a.x*.011-t*2));
+   const flutterWind=(falling?.25:.055)*w*Math.sin(phi);
+   const area=.35+.65*Math.abs(Math.cos(phi));
+   const dragX=(2.55+area*1.5)/p.mass;
+   const dragY=falling?(3.4+3.5*area)/p.mass:(1.18+.76*area)/p.mass;
+   a.vx+=(breeze+flutterWind-a.vx)*dragX*dt;
+   a.vy+=dt*(h*1.6-a.vy*dragY);
+   a.x+=a.vx*dt;a.y+=a.vy*dt;
   }
+  if(n===1)return;
+  // Let the ends tug on each other rather than forcing the ribbon to
+  // follow the tip. Alternate directions to avoid a bias at either end.
+  for(let pass=0;pass<4;pass++)for(let k=1;k<n;k++){
+   const j=pass%2?k:n-k,a=nodes[j-1],b=nodes[j];
+   const dx=b.x-a.x,dy=b.y-a.y;
+   const force=.5*(1-p.len/Math.max(.01,Math.sqrt(dx*dx+dy*dy)));
+   a.x+=dx*force;a.y+=dy*force;b.x-=dx*force;b.y-=dy*force;
+  }
+  for(const a of nodes){a.vx=(a.x-a.ox)/dt;a.vy=(a.y-a.oy)/dt}
  }
- function streamer(p,phase){
-  let lx,ly,rx,ry;
-  for(let i=0;i<p.trail.length;i++){
-   const c=p.trail[i],a=p.trail[Math.max(i-1,0)],b=p.trail[Math.min(i+1,p.trail.length-1)];
-   const dx=b.x-a.x,dy=b.y-a.y,twist=Math.cos(phase-i*.56);
-   const k=p.width*(.1+.4*Math.abs(twist))/Math.max(.1,Math.sqrt(dx*dx+dy*dy));
-   const x=dy*k,y=-dx*k;
-   if(i){
-    ctx.fillStyle=p.colour[Math.abs(twist)<.27?2:twist>0?0:1];
-    ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(rx,ry);
-    ctx.lineTo(c.x-x,c.y-y);ctx.lineTo(c.x+x,c.y+y);ctx.closePath();ctx.fill();
+ function paint(p,t){
+  const depth=focal/(focal-p.z);
+  const nodes=p.nodes,a=nodes[0],phase=t*p.roll+p.phase;
+  const x=(a.x-w*.5)*depth+w*.5,y=(a.y-h*.5)*depth+h*.5;
+  if(y>h+depth*p.length&&a.vy>0){p.done=true;return}
+  ctx.save();ctx.translate(x,y);ctx.scale(depth,depth);
+  ctx.globalAlpha=Math.min(1,.9*depth);
+  if(nodes.length===1){
+   const tilt=Math.cos(phase),width=p.width*(.08+.92*Math.abs(tilt));
+   ctx.rotate(p.angle);
+   ctx.fillStyle=p.colour[tilt<0?0:tilt>.95?2:1];
+   ctx.fillRect(-width/2,-p.len/2,width,p.len);
+  }else{
+   let lx,ly,rx,ry;
+   for(let i=0;i<nodes.length;i++){
+    const b=nodes[i],c=nodes[Math.max(0,i-1)],d=nodes[Math.min(i+1,nodes.length-1)];
+    const dx=d.x-c.x,dy=d.y-c.y,fold=Math.cos(phase*.68-i*.61);
+    const k=p.width*(.08+.42*Math.abs(fold))/Math.max(.1,Math.sqrt(dx*dx+dy*dy));
+    const u=b.x-a.x,v=b.y-a.y,sx=dy*k,sy=-dx*k;
+    if(i){
+     ctx.fillStyle=p.colour[fold<0?0:fold>.89?2:1];
+     ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(rx,ry);
+     ctx.lineTo(u-sx,v-sy);ctx.lineTo(u+sx,v+sy);ctx.fill();
+    }
+    lx=u+sx;ly=v+sy;rx=u-sx;ry=v-sy;
    }
-   lx=c.x+x;ly=c.y+y;rx=c.x-x;ry=c.y-y;
   }
+  ctx.restore();
  }
- const start=performance.now();
- let previous=0;
+ const start=performance.now(),step=1/90;
+ let time=0;
  function draw(now){
   if(!layer.isConnected)return;
-  const elapsed=Math.max(0,(now-start)/1000);
-  ctx.clearRect(0,0,width,height);
-  let active=false;
-  for(const p of pieces){
-   const age=elapsed-p.start;
-   if(age>=p.life||p.y>height+p.length)continue;
-   active=true;
-   if(age<=0)continue;
-   const duration=Math.min(.12,age,elapsed-previous);
-   const steps=Math.ceil(duration*90),dt=duration/steps;
-   for(let i=0;i<steps;i++){
-    const t=age-duration+i*dt,phase=p.phase+t*p.roll;
-    const wave=Math.sin(phase);
-    // A tumbling piece loses more speed as it turns broadside to the air.
-    const drag=p.drag*(.68+.5*Math.abs(wave)),wind=56*unit*Math.sin(3*t+p.phase);
-    const response=-Math.expm1(-drag*dt);
-    p.vx+=(wind-p.vx)*response;
-    p.vy+=(gravity/drag-p.vy)*response;
-    p.x+=p.vx*dt;p.y+=p.vy*dt;p.angle+=(p.spin+wave*2.8)*dt;
-    if(p.trail)follow(p,dt,phase);
-   }
-   // Keep the central portrait and the controls below it readable.
-   const edge=Math.min(1,Math.abs(p.x/width-.5)*3.7);
-   const opacity=Math.min(1,(p.life-age)/.54,Math.max(0,(.91-p.y/height)/.29));
-   ctx.globalAlpha=opacity*(.52+.48*edge);
-   const phase=p.phase+age*p.roll;
-   if(p.trail){streamer(p,phase);continue}
-   const turn=Math.sin(phase);
-   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.angle);
-   const w=p.width*(.13+.87*Math.abs(turn));
-   ctx.fillStyle=p.colour[Math.abs(turn)<.25?2:turn>0?0:1];
-   ctx.fillRect(-w/2,-p.length/2,w,p.length);
-   ctx.restore();
+  const elapsed=(now-start)/1000;
+  if(elapsed>6){layer.remove();return}
+  ctx.clearRect(0,0,w,h);
+  while(time+step<=elapsed){
+   time+=step;
+   for(const p of parts)if(!p.done&&time>=p.delay)move(p,time-p.delay,step);
   }
-  previous=elapsed;
-  if(active)requestAnimationFrame(draw);else layer.remove();
+  for(const p of parts)if(!p.done&&time>=p.delay)paint(p,time-p.delay);
+  if(parts.every(p=>p.done))layer.remove();else requestAnimationFrame(draw);
  }
  requestAnimationFrame(draw);
 }

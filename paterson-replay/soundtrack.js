@@ -4,7 +4,8 @@ export const albumMusic = Object.fromEntries(['opening','01','02','03','04','05'
  .map((name,i)=>[i,'music/'+name+'.m4a?v=11.0']));
 
 export function sceneSong(page,mode){
- if(page<=2)return 0;
+ if(page<2)return 0;
+ if(page===2)return null;
  if(page<=7)return page-2;
  if(page<=10||page===11&&mode!=='retake')return 5;
  if(page===13||page===14)return 6;
@@ -86,15 +87,13 @@ export function createSoundtrack(onState=()=>{}){
    if(error.name==='AbortError')return;
    clearTimeout(notice);onState(error.name==='NotAllowedError'?'blocked':'failed');
    // A browser policy block is recoverable with the visible sound button.
-   // A network failure keeps this transition pending until a retry plays.
-   if(error.name==='NotAllowedError')finish();
+   finish();
   }
  }
  function preload(){
+  if(!nextURL||channels.some(c=>c.url===nextURL))return;
   const idle=channels.find(c=>c!==target&&c.level===0);
-  if(idle&&nextURL&&target?.url!==nextURL){
-   load(idle,nextURL,'metadata');
-  }
+  if(idle)load(idle,nextURL);
  }
  function update(now){
   if(!ramp)return;
@@ -143,7 +142,7 @@ export function createSoundtrack(onState=()=>{}){
  function unlock(){
   if(paused)return;
   if(!sequence){
-   // A touch may arrive even before the first media blob is ready.
+   // A touch may arrive even before the opening stream is ready.
    resumeContext();
    enableOpening();
    return;
@@ -171,5 +170,5 @@ export function createSoundtrack(onState=()=>{}){
  function effect(play){
   if(!paused&&context?.state==='running')play(context);
  }
- return {prepareOpening,cue,setPaused,retry,effect};
+ return {prepareOpening,cue,setPaused,retry,effect,prepareEffect:load=>load(context)};
 }

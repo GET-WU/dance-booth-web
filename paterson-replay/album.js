@@ -1,11 +1,11 @@
 import {poseSettings} from './pose-settings.js?v=9.9';
 import {burstConfetti} from './confetti.js?v=11.3';
-import {loadShutter,playShutter} from './shutter-sound.js?v=11.3';
+import {loadShutter,playShutter} from './shutter-sound.js?v=11.4';
 import {readReplay,replayURL} from './share-replay.js?v=11.3';
 import {mountTilt} from './tilt.js?v=9.3';
-import {prepareCameraAssets} from './startup.js?v=11.3';
+import {prepareAlbum} from './startup.js?v=11.4';
 import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=11.3.1';
-import {artworkURL,entranceDuration} from './opening.js?v=11.2';
+import {artworkURL,entranceDuration,printMaps} from './opening.js?v=11.2';
 import {mountFlowField} from './flow-field.js?v=9.5';
 import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt,captureFrame} from './scene-copy.js?v=10.2';
 import {story} from './story-data.js?v=9.4';
@@ -38,7 +38,7 @@ const guest=readReplay();
 const editing=!guest&&new URLSearchParams(location.search).get('layout')==='1';
 const poses=poseSettings();
 if(editing){document.body.classList.add('pose-edit');$('player').inert=true}
-const songs=albumMusic;
+const songs=[];
 const music=editing?null:createSoundtrack(state=>{
  const button=$('sound');
  button.hidden=!state;
@@ -177,8 +177,8 @@ function setPage(n,from=-1){
  if(n===2){dateStart=null;$('dateReel').style.visibility='hidden';dateAt(0)}
  $('leaveRetake').hidden=n!==11||mode!=='retake';
  if(n===11){$('retry').hidden=true;$('shutter').hidden=true}
- if(n===10&&!guest&&!editing){loadHistory();refreshCameraButton()}
- if(!editing&&n===10&&!guest&&mode==='first'&&captureReady)memories().then(m=>m.prepareClip(clip,m.defaultClip));
+ if(n===10&&!guest&&!editing)loadHistory();
+ if(!editing&&n===10&&!guest&&mode==='first')memories().then(m=>m.prepareClip(clip,m.defaultClip));
  const item=pages[n];
  if(item){heading(item,n);$('meta').textContent=item.meta;$('lines').replaceChildren(...item.lines.map(para));$('media').replaceChildren();
 
@@ -379,16 +379,12 @@ function canAdvance(){
 }
 function syncAdvance(){
  const disabled=!canAdvance();
- const preparing=page===10&&mode==='first'&&!captureReady;
- const nextDisabled=disabled||preparing,shotDisabled=disabled||(preparing&&!!capturePending);
- if($('advance').disabled!==nextDisabled)$('advance').disabled=nextDisabled;
- if($('cameraCue').disabled!==shotDisabled)$('cameraCue').disabled=shotDisabled;
+ for(const button of [$('advance'),$('cameraCue')])if(button.disabled!==disabled)button.disabled=disabled;
 }
 function advance(){
  if(!canAdvance())return;
  if(page<10){navigate(page+1);return}
  if(mode==='first'){
-  if(!captureReady){prepareCapture();return}
   memories().then(m=>m.primeAudio(clip));
  }
  enterCamera();
@@ -569,56 +565,53 @@ function tick(now){
  syncAdvance();requestAnimationFrame(tick)
 }
 const query=new URLSearchParams(location.search);
-const start=guest?0:query.get('scene')==='memory'?9:query.get('scene')==='06'?10:0;
-// Camera resources run independently of the first interactive screen.
-// Never ask for the lens until the model and movie are usable.
-let capturePending=null,captureReady=false,captureProgress=0;
-function refreshCameraButton(){
- if(page!==10||mode!=='first')return;
- $('cameraCue').textContent=captureReady?'開相機，拍低呢一幕':
-  capturePending?(captureProgress?'準備緊相機… '+captureProgress+'%':'準備緊相機…'):'再試載入相機';
-}
-function prepareCapture(){
- if(guest||editing||capturePending||captureReady)return;
- capturePending=memories().then(m=>prepareCameraAssets(m,value=>{
-  captureProgress=value;refreshCameraButton();
- })).then(m=>{
-  captureReady=true;
-  if(page===10&&mode==='first')m.prepareClip(clip,m.defaultClip);
- }).catch(error=>console.warn('相機素材載入中斷',error))
- .finally(()=>{capturePending=null;refreshCameraButton();syncAdvance()});
- refreshCameraButton();syncAdvance();
-}
+const start=query.get('scene')==='06'?10:!guest&&query.get('scene')==='memory'?9:0;
 const boot=window.coverBoot;
-const display=import('./display.js?v=11.2').catch(()=>null);
-if(!editing&&start===0)music.prepareOpening(songs[0]);
+const display=import('./display.js?v=11.4').catch(()=>null);
 await boot.styles;
-boot.report(52);
+boot.begin();
 const fonts=Promise.allSettled([document.fonts.load('800 18px "Recap Latin"','TRACK 06'),
- document.fonts.load('24px "Paterson Event"','百德新街')]).then(()=>boot.report(67));
+ document.fonts.load('24px "Paterson Event"','百德新街')]);
+async function preloadImage(src,crossOrigin=false){
+ const image=new Image();
+ if(crossOrigin)image.crossOrigin='anonymous';
+ image.src=src;
+ await image.decode();
+}
+async function artwork(){
+ const urls=['art/acrylic-004.webp','art/easy-ride.jpg',artworkURL('art/track-lettering.webp'),...Object.values(printMaps)];
+ const poster=matchMedia('(min-aspect-ratio:1/1)').matches?'sleeve-w':'sleeve-p';
+ const images=urls.map(src=>preloadImage(src,true));
+ images.push(preloadImage('art/posters/'+poster+'.webp'));
+ if(guest){
+  images.push(preloadImage(guest.photo).catch(async()=>{
+   // Damaged chat links stay in replay mode and use the neutral sleeve.
+   latest.photo=guest.photo=artworkURL('art/still-0.webp');
+   await preloadImage(guest.photo);
+  }));
+ }
+ await Promise.all([...images,fonts,display]);
+}
+const media=editing?null:prepareAlbum({boot,tracks:Object.values(albumMusic),songs,music,
+ shutter:loadShutter,memories:guest?null:memories,video:clip,artwork});
 const view=await display;
-boot.report(78);
-await Promise.race([fonts,pause(1500)]);
+await fonts;
 try{
  if(!view)throw Error('未能開啟立體預覽');
  controller=view.gallery(stage,poses,editing);
  document.body.classList.add('live-model');
 }catch(error){
  console.info('使用三維模型定格預覽',error.message);
- const {flatGallery}=await import('./still-display.js?v=11.2');
+ const {flatGallery}=await import('./still-display.js?v=11.4');
  controller=flatGallery(stage,poses);
 }
-boot.report(94);
+await media;
 await new Promise(resolve=>requestAnimationFrame(resolve));
 boot.ready();
 $('albumLoader').hidden=true;
 $('player').inert=editing;
 setPage(start);mountFlowField();requestAnimationFrame(tick);
-music?.prepareEffect(loadShutter);
-if(!editing&&!guest){
- prepareCapture();
- if(location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);
-}
+if(!editing&&!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);
 
 if(editing){
  const {mountPoseEditor}=await import('./pose-editor.js?v=9.9');

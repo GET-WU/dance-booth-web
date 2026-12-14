@@ -62,25 +62,26 @@ window.coverBoot=(()=>{
  const meter=document.getElementById('loadMeter'),label=document.getElementById('loadPercent');
  const retry=document.getElementById('loadRetry'),status=document.getElementById('loadStatus');
  function report(step){
-  meter.value=Math.max(step,meter.value);label.textContent=meter.value+'%';
+  if(step<=meter.value)return;
+  meter.value=step;label.textContent=step+'%';
  }
  function failed(){
   clearTimeout(timer);status.textContent='載入中斷咗';retry.hidden=false;retry.onclick=()=>location.reload();
  }
  const timer=setTimeout(()=>{status.textContent='網絡有啲慢，仲喺度載入…';retry.hidden=false;retry.onclick=()=>location.reload()},14000);
- let done=5;report(done);
+ let done=0;
  function link(rel,href,weight){
   return new Promise((resolve,reject)=>{
    const el=document.createElement('link');el.rel=rel;el.href=href;
-   el.onload=()=>{report(done+=weight);resolve()};el.onerror=reject;
+   el.onload=()=>{done+=weight;report(Math.floor(done/9));resolve()};el.onerror=reject;
    document.head.append(el);
   });
  }
  const styles=Promise.all([link('stylesheet','album.css?v=11.3',6),link('stylesheet','poster-art.css?v=8.5',4)]);
  styles.catch(failed);
- for(const [path,weight] of [['album.js?v=11.3.1',7],['vendor/three.module.js',18],['display.js?v=11.2',5],['objects.js?v=11.2',5]])
+ for(const [path,weight] of [['album.js?v=11.4',7],['vendor/three.module.js',18],['display.js?v=11.4',5],['objects.js?v=11.4',5]])
   link('modulepreload',path,weight).catch(()=>{});
- return {styles,report,failed,ready(){clearTimeout(timer);report(100)}};
+ return {styles,report,failed,begin(){clearTimeout(timer);retry.hidden=true;retry.onclick=null;report(5)},ready(){clearTimeout(timer);report(100)}};
 })();
 </script>
 <div class="inkfield" aria-hidden="true"></div><div class="event-poster"><h1 class="event-heading"><span>百德新街</span><span>第二屆群聚</span></h1><div class="event-date"><span class="release-label">官方專輯發行</span>2026.12.19</div></div><div class="stage" id="stage" aria-hidden="true"><img id="fallback" alt="" hidden></div>
@@ -104,4 +105,4 @@ window.coverBoot=(()=>{
 </dialog>
 <section id="collection" class="library-page" hidden aria-labelledby="libraryTitle"><div class="library-head"><button id="closeGallery" class="pill">返回</button><span>百德新街 / Gallery</span></div><div class="library-body"><h2 id="libraryTitle">炫彩記憶球</h2><div id="grid"></div></div></section>
 <section id="historyViewer" class="library-page screening" hidden aria-label="記憶球播放"><div class="library-head"><button id="closeViewer" class="pill">返回 Gallery</button><span id="takeNumber"></span></div><div class="movie-frame"><canvas id="historyCanvas" hidden></canvas><video id="historyClip" playsinline controls hidden></video><button id="historyPlay" class="pill" hidden>播放</button></div></section>
-<script type="module">import('./album.js?v=11.3.1').catch(error=>{console.error(error);coverBoot.failed()})</script><div id="toast" role="status" hidden></div></body></html>
+<script type="module">import('./album.js?v=11.4').catch(error=>{console.error(error);coverBoot.failed()})</script><div id="toast" role="status" hidden></div></body></html>

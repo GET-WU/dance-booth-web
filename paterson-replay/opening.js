@@ -44,5 +44,12 @@ export function settledFloat(page,age){
  return 4*Math.sin(elapsed*(2*Math.PI/4400))*ramp(elapsed,0,850);
 }
 export function artworkURL(url){
- return /^(?:\.\/)?art\//.test(url)?url+'?v=9.9':url;
+ return /^(?:\.\/)?art\//.test(url)?url+'?v=11.1':url;
 }
+
+// Literal asset paths also let the offline player include the original print maps.
+export const printMaps={
+ 2:artworkURL('art/memory-02.webp'),
+ 3:artworkURL('art/memory-03.webp'),
+ 4:artworkURL('art/memory-04.webp')
+};

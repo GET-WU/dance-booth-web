@@ -3,7 +3,7 @@ import {burstConfetti} from './confetti.js?v=9.4';
 import {mountTilt} from './tilt.js?v=9.3';
 import {downloadMedia,loadAlbum} from './startup.js?v=11.0';
 import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=11.0';
-import {artworkURL,entranceDuration} from './opening.js?v=9.9';
+import {artworkURL,entranceDuration,printMaps} from './opening.js?v=11.1';
 import {mountFlowField} from './flow-field.js?v=9.5';
 import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt,captureFrame} from './scene-copy.js?v=10.2';
 import {story} from './story-data.js?v=9.4';
@@ -134,7 +134,7 @@ function renderStill(n){const img=$('fallback');if(controller||n===0||n===8||n>1
  img.hidden=false;img.src=artworkURL('art/still-'+n+'.webp');img.alt=(pages[n]?.title||'取景框')+' · 三維模型';
  const stamp=epoch;
  if(Object.keys(photos).length && (n>=3&&n<=7||n===9)){
-   import('./print-fallback.js?v=9.9').then(m=>m.compositePrints(n,{...photos})).then(url=>{
+   import('./print-fallback.js?v=11.1').then(m=>m.compositePrints(n,{...photos})).then(url=>{
      if(!controller && stamp===epoch)img.src=url;
    }).catch(()=>{});
  }
@@ -561,18 +561,18 @@ async function prepareDisplay(){
  if(!guest&&!editing){
    const background=getComputedStyle(document.querySelector('.inkfield')).backgroundImage;
    const backdrop=/^url\(["']?(.+?)["']?\)$/.exec(background)?.[1];
-   const textures=['art/acrylic-004.webp','art/easy-ride.jpg',artworkURL('art/track-lettering.webp')];
+   const textures=['art/acrylic-004.webp','art/easy-ride.jpg',artworkURL('art/track-lettering.webp'),...Object.values(printMaps)];
    if(backdrop)textures.push(backdrop);
    await decodeImages(textures);
  }
  if(!controller){
    try{
-     const {gallery}=await import('./display.js?v=10.0');
+     const {gallery}=await import('./display.js?v=11.1');
      controller=gallery(stage,poses,editing);
      document.body.classList.add('live-model');
    }catch(error){
      console.info('使用三維模型定格預覽',error.message);
-     const {flatGallery}=await import('./still-display.js?v=10.2');
+     const {flatGallery}=await import('./still-display.js?v=11.1');
      controller=flatGallery(stage,poses);
    }
    for(const [n,url] of Object.entries(photos))controller.photo(Number(n),url);

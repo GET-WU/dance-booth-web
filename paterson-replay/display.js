@@ -1,7 +1,7 @@
-import {tiltAngle} from './tilt.js?v=7.8';
-import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat} from './opening.js?v=9.7';
+import {tiltAngle} from './tilt.js?v=9.3';
+import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat} from './opening.js?v=11.1';
 import * as T from './vendor/three.module.js';
-import {makeDisplay} from './objects.js?v=9.0';
+import {makeDisplay} from './objects.js?v=11.1';
 
 import {highlightPass} from './highlight-pass.js?v=8.2';
 
@@ -21,17 +21,29 @@ export function gallery(host,settings,editing=false){
  renderer.setPixelRatio(Math.min(1.75,devicePixelRatio||1));renderer.setClearColor(0,0);renderer.outputColorSpace=T.SRGBColorSpace;host.prepend(renderer.domElement);
  const draw=highlightPass(renderer);
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(29,1,1,20000);
- const art=makeDisplay(renderer);art.lights(scene);
+ renderer.shadowMap.enabled=true;
+ renderer.shadowMap.type=T.PCFShadowMap;
+ const art=makeDisplay(renderer),key=art.lights(scene);
  const {jewel,pages,stacked,drive}=art,card=stacked[5],disc=jewel.disc;
  const orb=art.createMemoryBall?.(true)||new T.Group();scene.add(jewel.object,disc,...pages,...stacked,orb,drive.back,drive.front);
+ // Restrict the shadow pass to objects that cast onto a nearby surface.
+ for(const object of [...pages.slice(1,4),...stacked,disc]){
+  object.traverse(part=>{
+   if(!part.isMesh||part.material.transparent)return;
+   part.castShadow=true;
+   part.receiveShadow=true;
+  });
+ }
+ jewel.object.traverse(part=>{if(part.isMesh)part.receiveShadow=true});
  const pageRoll=[-.055,-.03,.04,-.07,.055];
  const bounds=pages.map((obj,i)=>{
   obj.updateMatrixWorld(true);
   const box=new T.Box3();
   obj.traverse(node=>{
    if(!node.isMesh||node.userData.excludeFromBounds)return;
-   node.geometry.computeBoundingBox();
-   box.union(node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld));
+   const shape=node.isInstancedMesh?node:node.geometry;
+   if(!shape.boundingBox)shape.computeBoundingBox();
+   box.union(shape.boundingBox.clone().applyMatrix4(node.matrixWorld));
   });
   const center=box.getCenter(new T.Vector3());
   const paperFace=obj.children[0],euler=new T.Euler(-.075,0,pageRoll[i]);
@@ -92,6 +104,11 @@ export function gallery(host,settings,editing=false){
   w=host.clientWidth;h=host.clientHeight;if(!w||!h)return;
   renderer.setSize(w,h,false);
   const distance=1.9*Math.max(w,h);
+  const span=Math.max(.79*w,.56*h);
+  key.position.setLength(distance*1.8);
+  Object.assign(key.shadow.camera,{left:-span,right:span,bottom:-span,top:span,near:distance*.7,far:distance*2.9});
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.normalBias=span/390;
   camera.aspect=w/h;camera.position.z=distance;camera.fov=T.MathUtils.radToDeg(2*Math.atan(h/(2*distance)));
   camera.near=distance*.12;camera.far=distance*3;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
   const box=document.getElementById('stageWrap').getBoundingClientRect();

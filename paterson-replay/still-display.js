@@ -1,6 +1,6 @@
-import {tiltAngle} from './tilt.js?v=7.8';
-import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat,artworkURL} from './opening.js?v=11.1';
-import {compositePrints} from './print-fallback.js?v=11.1';
+import {tiltAngle} from './tilt.js?v=9.3';
+import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat,artworkURL} from './opening.js?v=11.2';
+import {compositePrints} from './print-fallback.js?v=11.2';
 
 // These are transparent studio renders of the same meshes, used on devices without WebGL.
 const prints=['art/print-01.webp','art/print-02.webp','art/print-03.webp','art/print-04.webp','art/print-05.webp','art/print-06.webp'];
@@ -11,7 +11,7 @@ export function flatGallery(host,settings){
   const im=new Image();im.src=artworkURL(src);im.alt='';el.append(im);host.append(el);all.push(el);el.hidden=true;
   return el;
  };
- const still=group('art/still-0.webp'),tray=group('art/case-open.webp',714/368),disc=group('art/disc.webp'),orb=group('art/prism.webp');
+ const still=group('art/still-0.webp'),tray=group('art/case-open.webp',708/372),disc=group('art/disc.webp'),orb=group('art/prism.webp');
  const back=group('art/drive-back.webp',2),front=group('art/drive-front.webp',2);
  for(let i=0;i<6;i++)cards.push(group(prints[i],i===0?714/634:582/714));
  cards.slice(1).forEach(el=>el.classList.add('coated-print'));
@@ -32,17 +32,17 @@ export function flatGallery(host,settings){
  let page=-1,from=-1,time=0,xTilt=0,yTilt=0,generation=0;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  function rect(){const a=document.querySelector('#stageWrap').getBoundingClientRect();return {x:a.x+a.width/2,y:a.y+a.height/2,w:a.width,h:a.height}}
- function put(el,x,y,w,angle=0,yaw=0,pitch=0,id){
+ function put(el,x,y,w,angle=0,yaw=0,pitch=0,id,weight=1){
   let turn='';
   const offset=id&&settings?.values(page)[id];
   if(offset){
    const [dx,dy,dz,rx,ry,rz,size=100]=offset;
-   const unit=innerWidth/100,distance=Math.max(innerWidth,innerHeight)*1.9;
+   const unit=innerWidth*weight/100,distance=Math.max(innerWidth,innerHeight)*1.9;
    const depth=distance/(distance-dz*unit);
    x=innerWidth/2+(x-innerWidth/2+dx*unit)*depth;
    y=innerHeight/2+(y-innerHeight/2-dy*unit)*depth;
-   w*=depth*size/100;
-   turn=' rotateX('+(-rx)+'deg) rotateY('+ry+'deg) rotateZ('+(-rz)+'deg)';
+   w*=depth*mix(1,size/100,weight);
+   turn=' rotateX('+(-rx*weight)+'deg) rotateY('+(ry*weight)+'deg) rotateZ('+(-rz*weight)+'deg)';
   }
   el.hidden=false;el.style.width=w+'px';el.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%) perspective(1000px)'+turn+' rotateX('+pitch+'deg) rotateY('+yaw+'deg) rotateZ('+angle+'deg)';
  }
@@ -62,8 +62,13 @@ export function flatGallery(host,settings){
     put(still,a.x-a.w*.12*spread,a.y+spread*a.h*.12,Math.min(a.w,a.h)*(1-spread*.24),0,-48*spread+yaw,pitch);
     still.style.opacity=String(1-spread);
    }else still.hidden=true;
-   const seatedX=trayX+trayWidth*.23,seatedSize=trayWidth*.415;
-   put(disc,mix(seatedX,a.x,float),mix(trayY-lift*a.h*.10,a.y-a.h*.105,float),mix(seatedSize,Math.min(a.w*.70,a.h*.65),float),-2*float,yaw,pitch+8*float);
+   // The 708 × 372 render has its spindle at (534, 193). Project that
+   // local point through the same CSS perspective and rotations as the tray.
+   const attached=1-float,unit=parseFloat(tray.style.width)/708;
+   put(disc,mix(trayX,a.x,float),mix(trayY,a.y-a.h*.105,float),
+    mix(trayWidth*300/708,Math.min(a.w*.70,a.h*.65),float),-2*float,yaw,pitch+8*float,'sleeve',attached);
+   const dx=180*unit*attached,dy=(7*unit-lift*a.h*.10)*attached;
+   disc.style.transform+=' translate('+dx+'px,'+dy+'px) scaleY('+mix(Math.cos(.34),1,float)+')';
    disc.style.opacity=String(smooth((opening-.16)/.065));disc.hidden=opening<=.16;
   }
   if(page===2){

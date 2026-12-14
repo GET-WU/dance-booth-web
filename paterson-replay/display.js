@@ -1,7 +1,7 @@
 import {tiltAngle} from './tilt.js?v=9.3';
-import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat} from './opening.js?v=11.1';
+import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat} from './opening.js?v=11.2';
 import * as T from './vendor/three.module.js';
-import {makeDisplay} from './objects.js?v=11.1';
+import {makeDisplay} from './objects.js?v=11.2';
 
 import {highlightPass} from './highlight-pass.js?v=8.2';
 
@@ -25,6 +25,8 @@ export function gallery(host,settings,editing=false){
  renderer.shadowMap.type=T.PCFShadowMap;
  const art=makeDisplay(renderer),key=art.lights(scene);
  const {jewel,pages,stacked,drive}=art,card=stacked[5],disc=jewel.disc;
+ // Store the centre defined by the model before the disc is detached for flight.
+ const trayCentre=disc.position.clone();
  const orb=art.createMemoryBall?.(true)||new T.Group();scene.add(jewel.object,disc,...pages,...stacked,orb,drive.back,drive.front);
  // Restrict the shadow pass to objects that cast onto a nearby surface.
  for(const object of [...pages.slice(1,4),...stacked,disc]){
@@ -53,7 +55,7 @@ export function gallery(host,settings,editing=false){
  });
  const all=[jewel.object,disc,...pages,...stacked,orb,drive.back,drive.front];
  const byPage=[
-  {sleeve:['CD 盒',jewel.object,disc]},
+  {sleeve:['CD 盒',jewel.object]},
   {sleeve:['CD 盒',jewel.object],disc:['CD 碟',disc]},
   {drive:['CD 機',drive.back,drive.front],disc:['CD 碟',disc]},
   {sleeve:['陳奕迅 CD 盒',pages[0].children[0]]},
@@ -164,7 +166,7 @@ export function gallery(host,settings,editing=false){
    const goal=page===0?0:1,distance=Math.abs(goal-phaseAtEntry);
    const travel=distance<.001?1:clamp(age/(openingMs*distance));
    casePhase=page===2?1:reduced?(page===1&&age<2450?.5:goal):mix(phaseAtEntry,goal,travel);
-   const {lid,release:raise,float,focus,spread}=openingPose(casePhase);
+   const {lid,focus,spread}=openingPose(casePhase);
    jewel.hinge.rotation.y=-lid*2.69;
    const closedSize=Math.min(zw*.84/3.35,zh*.86/3.3);
    const openSize=Math.min(zw*.83/6.0,zh*.61/3.2);
@@ -187,11 +189,9 @@ export function gallery(host,settings,editing=false){
     }
     if(page===1&&source===0&&age<550&&origins.has(jewel.object))place(jewel.object,read(jewel.object),origins.get(jewel.object),ease(age/550));
     if(source===2&&age<650&&origins.has(jewel.object))place(jewel.object,read(jewel.object),origins.get(jewel.object),ease(age/650));
-    jewel.object.updateMatrixWorld(true);
-    const seated=read(jewel.object);
-    seated.pos.copy(jewel.object.localToWorld(new T.Vector3(.09,0,.22+raise*.73)));
-    disc.visible=true;place(disc,hovering,seated,float);
-    if(source===2&&page===1&&age<650&&origins.has(disc))place(disc,read(disc),origins.get(disc),ease(age/650));
+    // Author the independent hover pose first. Constrain it to the tray after
+    // layout, tilt and the transition from the preceding scene have all run.
+    disc.visible=true;place(disc,hovering);
    }else{
     if(age<800&&!reduced){
      const a=origins.get(jewel.object)||open;
@@ -287,6 +287,16 @@ export function gallery(host,settings,editing=false){
     const shared=page<=1?[jewel.object,disc]:page===2?[disc]:
      page===9?stacked:page===10||page===11||page===13?[card]:[];
     for(const m of shared)if(m.visible&&origins.has(m))place(m,read(m),origins.get(m),t);
+   }
+  }
+  if(page===0||page===1){
+   const {release,float}=openingPose(casePhase);
+   if(float<1){
+    const seated=read(jewel.object);
+    seated.pos.copy(trayCentre);
+    seated.pos.z+=release*.73;
+    jewel.object.localToWorld(seated.pos);
+    place(disc,read(disc),seated,float);
    }
   }
   art.lightPaper(orb.visible?orb:pages[4].visible?pages[4].children[1]:null,orb.visible);

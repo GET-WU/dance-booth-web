@@ -1,8 +1,54 @@
-<!doctype html><html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#15131a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="album.webmanifest"><title>百德新街二周目</title><link rel="stylesheet" href="album.css?v=11.2"><link rel="stylesheet" href="poster-art.css?v=8.5"></head><body>
+<!doctype html><html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#15131a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="mobile-web-app-capable" content="yes"><link rel="icon" href="data:,"><link rel="manifest" href="album.webmanifest"><title>百德新街二周目</title><style>
+html,body{margin:0;background:#110e19}
+body:not([data-page])>*:not(#albumLoader){visibility:hidden}
+[hidden]{display:none!important}
+#albumLoader,#albumLoader *{box-sizing:border-box}
+#albumLoader{font-family:system-ui,sans-serif}
+#albumLoader .brand{display:flex;gap:.4em;align-items:center}
+#albumLoader .brand i{width:1.5em;height:1em;background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px);transform:skew(-12deg)}
+#loadRetry{border-radius:50px;font:bold 15px system-ui;padding:10px 20px}
+#loadPercent{font-variant-numeric:tabular-nums}
+.load-disc svg{position:absolute;width:100%;height:100%;inset:0}
+/* The same pressed CD opens the loading screen and the share sheet. */
+#albumLoader{
+ --lime:#d8ff70;--rim:#ffb1d4;
+ position:fixed;inset:0;z-index:1000;isolation:isolate;display:grid;place-items:center;
+ background:#110e19;color:#fff6ef;overflow:hidden;
+}
+#albumLoader::before{
+ content:"";position:absolute;inset:-15%;z-index:-1;
+ background:linear-gradient(0deg,#0b0811 19%,#100b1852 58%,#0d081410),radial-gradient(ellipse 96% 23% at 18% 22%,#ffe3ba00 26%,#8cceb8 48%,#ae7dae 63%,#fa7456 75%,transparent 82%),radial-gradient(ellipse at 90% 22%,#a6ece7,#715e95 35%,#170d28 56%);
+ filter:blur(24px);opacity:.85;animation:cover-flow 9s ease-in-out infinite alternate;
+}
+.load-label{display:flex;align-items:center;justify-content:space-between;position:absolute;inset:max(22px,calc(env(safe-area-inset-top) + 12px)) 6% auto;font-size:13px;letter-spacing:.06em;font-weight:850}
+.load-label .brand{font-size:15px}
+.load-core{width:min(78vw,44svh,430px);text-align:center;display:grid;justify-items:center;gap:clamp(42px,8svh,100px);padding-top:2svh}
+.disc-art{position:relative;width:88%;aspect-ratio:1;isolation:isolate}
+.disc-art::before,.disc-art::after{content:"";position:absolute;border-radius:50%;inset:-8%;border:1px solid #f5dcff51;z-index:-1}
+.disc-art::before{background:radial-gradient(circle,#ff9bcd1a 45%,#ffb4d535 65%,transparent 70%);box-shadow:0 0 60px #fe8ece26}
+.disc-art::after{inset:-16%;border-color:#f5dcff28}
+.disc-art i,.disc-art b{position:absolute;display:block;width:12%;aspect-ratio:1;clip-path:polygon(50% 0,62% 37%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 37%);background:var(--lime);top:0;right:6%;transform:rotate(14deg)}
+.disc-art b{width:8%;background:var(--rim);top:85%;left:3%}
+.load-disc{display:block;position:relative;width:100%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,transparent 0 14%,#ddd6e4 14.4% 15%,#312238 15.4% 15.9%,transparent 16.3% 64%,#fffb 64.3% 65%,transparent 65.5%),conic-gradient(#eddcf2,#affbe3,#e9d8fa,#ffe3a2,#adcaff,#fcb3d8,#eddcf2);mask:radial-gradient(circle,transparent 0 11%,black 11.5%);box-shadow:inset 0 0 0 1.5px #eee;animation:load-spin 8s linear infinite}
+.load-disc::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 30deg,transparent,#fff8 12%,transparent 22%,transparent 48%,#dffaff86 61%,transparent 75%);mask:radial-gradient(circle,transparent 0 11%,black 12%);animation:load-spin 6s linear infinite reverse}
+.load-progress{width:100%;display:grid;gap:15px}
+.load-line{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+#loadStatus{font-size:clamp(18px,5.1vw,26px);line-height:1.2;margin:0;font-weight:850}
+#loadPercent{font:900 clamp(32px,8.3vw,48px)/1 "Arial Black",system-ui,sans-serif;letter-spacing:-.05em;color:var(--lime)}
+#loadMeter{width:100%;height:5px;border:0;appearance:none;background:#ffffff32;border-radius:6px;overflow:hidden}
+#loadMeter::-webkit-progress-bar{background:#ffffff23}
+#loadMeter::-webkit-progress-value{background:var(--lime);transition:width .2s ease}
+#loadMeter::-moz-progress-bar{background:var(--lime)}
+#loadRetry{justify-self:center;margin-top:6px}
+#loadRetry,#shareAgain{background:#d8ff70;color:#231730;border:0}
+@keyframes load-spin{to{transform:rotate(360deg)}}
+@keyframes cover-flow{from{transform:rotate(-6deg) scale(1.03)}to{transform:rotate(4deg) scale(1.2) translateX(4%)}}
+@media(prefers-reduced-motion:reduce){.load-disc,.load-disc::after,#albumLoader::before{animation:none}}
+</style></head><body>
 <section id="albumLoader" aria-labelledby="loadStatus">
   <div class="load-label"><span class="brand"><i aria-hidden="true"></i>百德新街</span><span>VOL. 02</span></div>
   <div class="load-core">
-    <div class="disc-art" aria-hidden="true"><span class="load-disc"></span><i></i><b></b></div>
+    <div class="disc-art" aria-hidden="true"><span class="load-disc"><svg viewBox="-100 -100 200 200" xmlns="http://www.w3.org/2000/svg"><defs><path id="vane" d="M 0 -23 Q -2 -64 24 -88 Q 11 -74 3 -23 Z"/></defs><circle r="92" fill="#fff8ef"/><use href="#vane" fill="#271a39" transform="rotate(44)"/><use href="#vane" fill="#271a39" transform="rotate(52)"/><use href="#vane" fill="#271a39" transform="rotate(60)"/><use href="#vane" fill="#271a39" transform="rotate(68)"/><use href="#vane" fill="#271a39" transform="rotate(76)"/><use href="#vane" fill="#271a39" transform="rotate(84)"/><use href="#vane" fill="#271a39" transform="rotate(92)"/><use href="#vane" fill="#271a39" transform="rotate(100)"/><use href="#vane" fill="#271a39" transform="rotate(108)"/><use href="#vane" fill="#271a39" transform="rotate(116)"/><use href="#vane" fill="#271a39" transform="rotate(124)"/><use href="#vane" fill="#271a39" transform="rotate(132)"/><use href="#vane" fill="#271a39" transform="rotate(140)"/><use href="#vane" fill="#271a39" transform="rotate(148)"/><use href="#vane" fill="#271a39" transform="rotate(156)"/><use href="#vane" fill="#ef8abb" transform="rotate(164)"/><use href="#vane" fill="#ef8abb" transform="rotate(172)"/><use href="#vane" fill="#ef8abb" transform="rotate(180)"/><use href="#vane" fill="#ef8abb" transform="rotate(188)"/><use href="#vane" fill="#ef8abb" transform="rotate(196)"/><use href="#vane" fill="#ef8abb" transform="rotate(204)"/><use href="#vane" fill="#ef8abb" transform="rotate(212)"/><use href="#vane" fill="#ef8abb" transform="rotate(220)"/><use href="#vane" fill="#ef8abb" transform="rotate(228)"/><use href="#vane" fill="#ef8abb" transform="rotate(236)"/><use href="#vane" fill="#ef8abb" transform="rotate(244)"/><use href="#vane" fill="#ef8abb" transform="rotate(252)"/><use href="#vane" fill="#ef8abb" transform="rotate(260)"/><use href="#vane" fill="#ef8abb" transform="rotate(268)"/><use href="#vane" fill="#ef8abb" transform="rotate(276)"/><use href="#vane" fill="#bbdf3c" transform="rotate(284)"/><use href="#vane" fill="#bbdf3c" transform="rotate(292)"/><use href="#vane" fill="#bbdf3c" transform="rotate(300)"/><use href="#vane" fill="#bbdf3c" transform="rotate(308)"/><use href="#vane" fill="#bbdf3c" transform="rotate(316)"/><use href="#vane" fill="#bbdf3c" transform="rotate(324)"/><use href="#vane" fill="#bbdf3c" transform="rotate(332)"/><use href="#vane" fill="#bbdf3c" transform="rotate(340)"/><use href="#vane" fill="#bbdf3c" transform="rotate(348)"/><use href="#vane" fill="#bbdf3c" transform="rotate(356)"/><use href="#vane" fill="#bbdf3c" transform="rotate(364)"/><use href="#vane" fill="#bbdf3c" transform="rotate(372)"/><use href="#vane" fill="#bbdf3c" transform="rotate(380)"/><use href="#vane" fill="#bbdf3c" transform="rotate(388)"/><use href="#vane" fill="#bbdf3c" transform="rotate(396)"/></svg></span><i></i><b></b></div>
     <div class="load-progress">
       <div class="load-line"><h2 id="loadStatus" role="status">撈緊隻碟…</h2><span id="loadPercent" aria-hidden="true">0%</span></div>
       <progress id="loadMeter" max="100" value="0" aria-label="專輯載入進度"></progress>
@@ -10,6 +56,33 @@
     </div>
   </div>
 </section>
+<script>
+// No external request is required to draw the disc or start reporting work.
+window.coverBoot=(()=>{
+ const meter=document.getElementById('loadMeter'),label=document.getElementById('loadPercent');
+ const retry=document.getElementById('loadRetry'),status=document.getElementById('loadStatus');
+ function report(step){
+  meter.value=Math.max(step,meter.value);label.textContent=meter.value+'%';
+ }
+ function failed(){
+  clearTimeout(timer);status.textContent='載入中斷咗';retry.hidden=false;retry.onclick=()=>location.reload();
+ }
+ const timer=setTimeout(()=>{status.textContent='網絡有啲慢，仲喺度載入…';retry.hidden=false;retry.onclick=()=>location.reload()},14000);
+ let done=5;report(done);
+ function link(rel,href,weight){
+  return new Promise((resolve,reject)=>{
+   const el=document.createElement('link');el.rel=rel;el.href=href;
+   el.onload=()=>{report(done+=weight);resolve()};el.onerror=reject;
+   document.head.append(el);
+  });
+ }
+ const styles=Promise.all([link('stylesheet','album.css?v=11.3',6),link('stylesheet','poster-art.css?v=8.5',4)]);
+ styles.catch(failed);
+ for(const [path,weight] of [['album.js?v=11.3',7],['vendor/three.module.js',18],['display.js?v=11.2',5],['objects.js?v=11.2',5]])
+  link('modulepreload',path,weight).catch(()=>{});
+ return {styles,report,failed,ready(){clearTimeout(timer);report(100)}};
+})();
+</script>
 <div class="inkfield" aria-hidden="true"></div><div class="event-poster"><h1 class="event-heading"><span>百德新街</span><span>第二屆群聚</span></h1><div class="event-date"><span class="release-label">官方專輯發行</span>2026.12.19</div></div><div class="stage" id="stage" aria-hidden="true"><img id="fallback" alt="" hidden></div>
 <main id="player" inert><header><span class="brand"><i aria-hidden="true"></i>百德新街 <em>/</em> 二周目</span><div class="head-actions"><button id="sound" class="pill" hidden>開聲</button><button id="sensor" class="pill" hidden>開啟傾斜</button><button id="menu" class="pill">流程表 ☰</button></div></header>
 <div class="meter"><i></i></div><div id="stageWrap"></div>
@@ -22,7 +95,8 @@
 <dialog id="drawer"><div class="drawer-head"><h2>流程表</h2><button id="close" class="pill">關閉</button></div><p id="albumNote"></p><nav id="entries"></nav></dialog>
 <dialog id="sharing" aria-labelledby="shareStatus">
   <span class="load-disc" aria-hidden="true"></span>
-  <h2 id="shareStatus" role="status">準備緊重溫檔…</h2>
+  <h2 id="shareStatus" role="status">準備緊重溫連結…</h2>
+  <input id="shareURL" aria-label="重溫連結" hidden readonly>
   <div class="share-controls">
     <button class="pill" id="shareAgain" hidden>開啟分享選單</button>
     <button class="pill" id="cancelShare">取消</button>
@@ -30,4 +104,4 @@
 </dialog>
 <section id="collection" class="library-page" hidden aria-labelledby="libraryTitle"><div class="library-head"><button id="closeGallery" class="pill">返回</button><span>百德新街 / Gallery</span></div><div class="library-body"><h2 id="libraryTitle">炫彩記憶球</h2><div id="grid"></div></div></section>
 <section id="historyViewer" class="library-page screening" hidden aria-label="記憶球播放"><div class="library-head"><button id="closeViewer" class="pill">返回 Gallery</button><span id="takeNumber"></span></div><div class="movie-frame"><canvas id="historyCanvas" hidden></canvas><video id="historyClip" playsinline controls hidden></video><button id="historyPlay" class="pill" hidden>播放</button></div></section>
-<script type="module" src="album.js?v=11.2" onerror="document.getElementById('loadStatus').textContent='載入中斷咗';const retry=document.getElementById('loadRetry');retry.hidden=false;retry.onclick=()=>location.reload()"></script><div id="toast" role="status" hidden></div></body></html>
+<script type="module">import('./album.js?v=11.3').catch(error=>{console.error(error);coverBoot.failed()})</script><div id="toast" role="status" hidden></div></body></html>

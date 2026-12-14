@@ -1,62 +1,38 @@
-// Media are kept encoded. Both audio decks and the video decoder can seek in the
-// downloaded blobs without another HTTP Range request (including on Safari).
-export async function downloadMedia(url, type, progress) {
-  const response = await fetch(url, {cache: 'force-cache'});
-  if (!response.ok || response.status === 206) throw Error('媒體未下載完整。');
-  const total = Number(response.headers.get('Content-Length'));
-  const reader = response.body?.getReader();
-  let blob;
-  if (reader) {
-    const chunks = [];
-    let received = 0;
-    try {
-      for (;;) {
-        const {done, value} = await reader.read();
-        if (done) break;
-        chunks.push(value);
-        received += value.byteLength;
-        if (total) progress(Math.min(.99, received / total));
-      }
-    } finally { reader.releaseLock(); }
-    blob = new Blob(chunks, {type});
-  } else {
-    const data = await response.blob();
-    blob = data.slice(0, data.size, type);
-  }
-  if (!blob.size) throw Error('媒體檔案係空嘅。');
-  return URL.createObjectURL(blob);
+// The movie must be locally seekable before capture, but neither it nor the
+// segmentation model should delay the cover. Keep successes across retries.
+let movieReady=false;
+async function bufferMovie(memories,report){
+ if(movieReady){report(1);return}
+ const response=await fetch(memories.defaultClip,{cache:'force-cache',priority:'low'});
+ if(!response.ok||response.status===206)throw Error('影片載入中斷');
+ const total=Number(response.headers.get('Content-Length'));
+ const parts=[];
+ if(response.body){
+  const reader=response.body.getReader();
+  let count=0;
+  try{
+   for(;;){
+    const {value,done}=await reader.read();
+    if(done)break;
+    parts.push(value);count+=value.byteLength;
+    if(total)report(Math.min(.99,count/total));
+   }
+  }finally{reader.releaseLock()}
+ }else parts.push(await response.blob());
+ const movie=new Blob(parts,{type:'video/mp4'});
+ if(!movie.size)throw Error('影片係空嘅');
+ memories.setPreparedClip(URL.createObjectURL(movie));movieReady=true;report(1);
 }
-
-// The percentage measures readiness across tasks, including model initialisation.
-// Successful tasks survive a retry, so an interrupted song never restarts the album download.
-export async function loadAlbum(tasks) {
-  const status = document.getElementById('loadStatus');
-  const retry = document.getElementById('loadRetry');
-  const meter = document.getElementById('loadMeter');
-  const label = document.getElementById('loadPercent');
-  const fractions = tasks.map(() => 0);
-  const finished = new Set();
-  function update(i, fraction) {
-    fractions[i] = fraction;
-    const average = fractions.reduce((a, b) => a + b, 0) / tasks.length;
-    const percent = finished.size === tasks.length ? 100 : Math.min(99, Math.floor(100 * average));
-    meter.value = percent;
-    label.textContent = percent + '%';
-  }
-  while (finished.size < tasks.length) {
-    const results = await Promise.allSettled(tasks.map(async (task, i) => {
-      if (finished.has(i)) return;
-      update(i, 0);
-      await task(value => update(i, Math.min(1, Math.max(0, value))));
-      finished.add(i);
-      update(i, 1);
-    }));
-    if (finished.size === tasks.length) return;
-    console.warn('專輯未載入完整', results.filter(r => r.status === 'rejected').map(r => r.reason));
-    status.textContent = '載入中斷咗';
-    retry.hidden = false;
-    await new Promise(resolve => retry.addEventListener('click', resolve, {once:true}));
-    retry.hidden = true;
-    status.textContent = '撈緊隻碟…';
-  }
+export async function prepareCameraAssets(memories,progress){
+ let movie=0,model=0,last=-1;
+ function update(){
+  const percent=Math.min(99,Math.floor(movie*37+model*63));
+  if(percent!==last){last=percent;progress(percent)}
+ }
+ const results=await Promise.allSettled([
+  bufferMovie(memories,value=>{movie=value;update()}),
+  memories.preparePortrait(value=>{model=value;update()})
+ ]);
+ for(const r of results)if(r.status==='rejected')throw r.reason;
+ return memories;
 }

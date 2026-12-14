@@ -8,7 +8,7 @@ export function flatGallery(host,settings){
  const cards=[],photos={},all=[];
  const group=(src,ratio=1)=>{
   const el=document.createElement('div');el.className='baked';el.style.aspectRatio=ratio;
-  const im=new Image();im.src=artworkURL(src);im.alt='';el.append(im);host.append(el);all.push(el);el.hidden=true;
+  const im=new Image();im.src=src==='art/case-open.webp'?src+'?v=11.4':artworkURL(src);im.alt='';el.append(im);host.append(el);all.push(el);el.hidden=true;
   return el;
  };
  const still=group('art/still-0.webp'),tray=group('art/case-open.webp',708/372),disc=group('art/disc.webp'),orb=group('art/prism.webp');

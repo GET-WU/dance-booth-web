@@ -252,7 +252,9 @@ function albumInsert(parent,w,h,map,x,z){
  return insert;
 }
 function cdCase(){
- const object=new T.Group(),hinge=group(object,-1.62,0,.014),lid=group(hinge,1.62);
+ // Pivot on the inside edge of the cover. Keep its closed Z at .014:
+ // the insert sits .25 above the lid origin, the tray lip at .226.
+ const object=new T.Group(),hinge=group(object,-1.637,0,.244),lid=group(hinge,1.637,0,-.230);
  const plastic=polished('#352338',.37),edge=polished('#e7c8d5'),rail=polished('#b28299');
  const recess=surface('#261b2f',.44,.065),black=polished('#4c364f',.32);
  mould(object,3.27,3.04,.135,.084,.018,plastic,-.013);
@@ -264,6 +266,14 @@ function cdCase(){
  for(const side of [-1,1]){
   mould(object,.119,.35,.22,.022,.01,rail,.147,-1.565,1.282*side);
   faceCylinder(object,.032,.028,plastic,-1.563,1.335*side,.251,16);
+ }
+ // A continuous pin through alternating tray and lid knuckles.
+ tube(object,.031,.031,2.98,plastic,-1.637,0,.244);
+ tube(hinge,.047,.047,2.22,rail);
+ for(const side of [-1,1]){
+  tube(object,.056,.056,.321,plastic,-1.637,1.28*side,.244);
+  tube(hinge,.052,.052,.061,edge,0,1.48*side,0);
+  mould(hinge,.098,.302,.067,.014,.006,rail,.033,.041,side*1.254);
  }
  // Recessed tray, raised perimeter shoulder, moulded catch and centre lock.
  faceCylinder(object,1.415,.023,recess,.09,0,.062,128);

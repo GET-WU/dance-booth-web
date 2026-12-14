@@ -1,38 +1,134 @@
-// The movie must be locally seekable before capture, but neither it nor the
-// segmentation model should delay the cover. Keep successes across retries.
-let movieReady=false;
-async function bufferMovie(memories,report){
- if(movieReady){report(1);return}
- const response=await fetch(memories.defaultClip,{cache:'force-cache',priority:'low'});
- if(!response.ok||response.status===206)throw Error('影片載入中斷');
- const total=Number(response.headers.get('Content-Length'));
+// Retain the encoded bytes, not seven songs' worth of uncompressed PCM.
+// A stalled connection can resume at the first missing byte on a Range server.
+function mediaFile(url,type,expected){
  const parts=[];
- if(response.body){
-  const reader=response.body.getReader();
-  let count=0;
+ let offset=0,tag=null;
+ return async report=>{
+  const abort=new AbortController();
+  let idle;
+  function heartbeat(){
+   clearTimeout(idle);
+   idle=setTimeout(()=>abort.abort(),18000);
+  }
+  heartbeat();
   try{
-   for(;;){
-    const {value,done}=await reader.read();
-    if(done)break;
-    parts.push(value);count+=value.byteLength;
-    if(total)report(Math.min(.99,count/total));
+   const headers={};
+   if(offset){
+    headers.Range='bytes='+offset+'-';
+    if(tag)headers['If-Range']=tag;
    }
-  }finally{reader.releaseLock()}
- }else parts.push(await response.blob());
- const movie=new Blob(parts,{type:'video/mp4'});
- if(!movie.size)throw Error('影片係空嘅');
- memories.setPreparedClip(URL.createObjectURL(movie));movieReady=true;report(1);
+   const res=await fetch(url,{headers,signal:abort.signal,cache:offset?'no-store':'force-cache'});
+   if(!res.ok)throw Error(url+' HTTP '+res.status);
+   if(res.status===206){
+    const range=res.headers.get('Content-Range');
+    if(range!==`bytes ${offset}-${expected-1}/${expected}`){
+     parts.length=offset=0;throw Error('錯誤嘅檔案範圍');
+    }
+   }else{
+    parts.length=offset=0;
+    tag=res.headers.get('ETag');
+   }
+   function append(bytes){
+    parts.push(bytes);offset+=bytes.byteLength;
+    heartbeat();report(Math.min(.99,offset/expected));
+   }
+   const reader=res.body?.getReader();
+   if(reader){
+    try{
+     for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      append(value);
+     }
+    }finally{reader.releaseLock()}
+   }else append(new Uint8Array(await res.arrayBuffer()));
+   if(offset!==expected)throw Error('檔案長度唔啱 '+url);
+   const blob=new Blob(parts,{type});
+   parts.length=offset=0;
+   return URL.createObjectURL(blob);
+  }catch(error){
+   if(offset>=expected)parts.length=offset=0;
+   throw error;
+  }finally{clearTimeout(idle)}
+ };
 }
-export async function prepareCameraAssets(memories,progress){
- let movie=0,model=0,last=-1;
- function update(){
-  const percent=Math.min(99,Math.floor(movie*37+model*63));
-  if(percent!==last){last=percent;progress(percent)}
+
+const songSizes=[3250984,2632872,3438070,2420863,3513567,4153639,815752];
+export async function prepareAlbum({boot,tracks,songs,music,shutter,memories,video,artwork}){
+ const status=document.getElementById('loadStatus'),retry=document.getElementById('loadRetry');
+ const tasks=[];
+ function job(label,weight,run){
+  const task={label,weight,run,fraction:0,done:false};
+  tasks.push(task);return task;
  }
- const results=await Promise.allSettled([
-  bufferMovie(memories,value=>{movie=value;update()}),
-  memories.preparePortrait(value=>{model=value;update()})
- ]);
- for(const r of results)if(r.status==='rejected')throw r.reason;
- return memories;
+ const graphics=job('相片',600000,artwork);
+ const click=job('快門聲',23199,()=>music.prepareEffect(shutter));
+ const portrait=memories&&job('顯影工具',10500000,async report=>(await memories()).preparePortrait(report));
+ const files=tracks.map((url,i)=>{
+  const fetchSong=mediaFile(url,'audio/mp4',songSizes[i]);
+  return job('配樂',songSizes[i],async report=>{
+   songs[i]=await fetchSong(report);
+   if(i===0)music.prepareOpening(songs[0]);
+  });
+ });
+ if(memories){
+  let movie;
+  files.splice(1,0,job('片尾',5998446,async report=>{
+   const m=await memories();
+   movie??=mediaFile(m.defaultClip,'video/mp4',5998446);
+   m.setPreparedClip(await movie(report));
+  }));
+ }
+ const total=tasks.reduce((sum,t)=>sum+t.weight,0);
+ let watchdog;
+ function update(){
+  const sum=tasks.reduce((sum,t)=>sum+t.weight*t.fraction,0);
+  boot.report(5+Math.floor(93*sum/total));
+  const left=tasks.filter(t=>!t.done);
+  const label=left.length===1?left[0].label:'專輯';
+  const text='載入緊'+label+'…';
+  if(status.textContent!==text)status.textContent=text;
+  if(!retry.hidden){retry.hidden=true;retry.onclick=null}
+  clearTimeout(watchdog);
+  watchdog=setTimeout(()=>boot.failed(),45000);
+ }
+ async function run(t){
+  if(!t||t.done)return;
+  for(let attempt=0;attempt<3;attempt++){
+   try{
+    await t.run(f=>{t.fraction=f;update()});
+    t.fraction=1;t.done=true;update();return;
+   }catch(error){
+    console.warn(t.label,error);
+    if(attempt<2)await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
+   }
+  }
+ }
+ async function retryTask(label){
+  clearTimeout(watchdog);
+  status.textContent=label+'未載入晒';
+  retry.hidden=false;
+  await new Promise(resolve=>retry.onclick=resolve);
+  retry.hidden=true;retry.onclick=null;
+ }
+ // Two media transfers alongside the portrait pipeline. Never re-download
+ // completed files when one song or the video needs another attempt.
+ while(tasks.some(t=>!t.done)){
+  update();
+  const queue=files.filter(t=>!t.done);
+  async function drain(){while(queue.length)await run(queue.shift())}
+  await Promise.all([run(graphics),run(click),run(portrait),drain(),drain()]);
+  const failed=tasks.find(t=>!t.done);
+  if(failed)await retryTask(failed.label);
+ }
+ clearTimeout(watchdog);
+ boot.report(99);
+ if(memories){
+  const m=await memories();
+  for(;;){
+   status.textContent='準備緊顯影…';
+   try{await m.readyForCapture(video,m.defaultClip);break}
+   catch(error){console.warn(error);await retryTask('片尾')}
+  }
+ }
 }

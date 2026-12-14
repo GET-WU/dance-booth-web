@@ -7,7 +7,7 @@ export function loadShutter(context){
  return recording??=fetch('music/instant.m4a',{cache:'force-cache'}).then(res=>{
   if(!res.ok)throw Error('快門聲未能載入');
   return res.arrayBuffer();
- }).then(bytes=>context.decodeAudioData(bytes)).catch(()=>{recording=null});
+ }).then(bytes=>context.decodeAudioData(bytes)).catch(error=>{recording=null;throw error});
 }
 export function playShutter(context){
  if(context.state!=='running')return;

@@ -90,7 +90,13 @@ export function createSoundtrack(onState=()=>{}){
    finish();
   }
  }
+ // Give the current track the connection first. Starting the spare deck
+ // on loadeddata still lets it buffer during the rest of this track.
+ for(const c of channels)c.audio.addEventListener('loadeddata',()=>{
+  if(c===target)preload();
+ });
  function preload(){
+  if(target&&target.audio.readyState<2)return;
   if(!nextURL||channels.some(c=>c.url===nextURL))return;
   const idle=channels.find(c=>c!==target&&c.level===0);
   if(idle)load(idle,nextURL);
@@ -154,11 +160,6 @@ export function createSoundtrack(onState=()=>{}){
    start(target,sequence,null);
   }
  }
- function retry(){
-  if(!target||paused)return;
-  if(target.audio.error||target.audio.readyState<2){target.audio.load();resumeContext();start(target,sequence,null)}
-  else unlock();
- }
  function setPaused(value){
   if(paused===value)return;
   paused=value;
@@ -170,5 +171,5 @@ export function createSoundtrack(onState=()=>{}){
  function effect(play){
   if(!paused&&context?.state==='running')play(context);
  }
- return {prepareOpening,cue,setPaused,retry,effect,prepareEffect:load=>load(context)};
+ return {prepareOpening,cue,setPaused,effect,prepareEffect:load=>load(context)};
 }

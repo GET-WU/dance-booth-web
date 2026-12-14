@@ -4,7 +4,7 @@ import {loadShutter,playShutter} from './shutter-sound.js?v=11.3';
 import {readReplay,replayURL} from './share-replay.js?v=11.3';
 import {mountTilt} from './tilt.js?v=9.3';
 import {prepareCameraAssets} from './startup.js?v=11.3';
-import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=11.3';
+import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=11.3.1';
 import {artworkURL,entranceDuration} from './opening.js?v=11.2';
 import {mountFlowField} from './flow-field.js?v=9.5';
 import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt,captureFrame} from './scene-copy.js?v=10.2';
@@ -44,7 +44,8 @@ const music=editing?null:createSoundtrack(state=>{
  button.hidden=!state;
  button.textContent=state==='loading'?'載入配樂中…':state==='failed'?'重試配樂':'開聲';
 });
-$('sound').onclick=()=>music?.retry();
+// The document gesture handler also covers the sound button. Calling load()
+// a second time on click would discard the pending media request on WebKit.
 function cuePage(n,duration){
  const track=sceneSong(n,mode);
  const next=n===2?songs[1]:track!==null&&track<6?songs[track+1]:null;

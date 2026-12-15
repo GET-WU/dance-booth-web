@@ -33,17 +33,20 @@ export function createSoundtrack(onState=()=>{}){
  async function prepareTrack(blob,frames,lead=0){
   const buffer=await context.decodeAudioData(await blob.arrayBuffer());
   const end=Math.min(buffer.length,Math.round(frames*buffer.sampleRate/32000));
-  // Ramp only the edge samples to avoid a discontinuity at a hard musical cut.
-  const edge=Math.round(buffer.sampleRate*.003);
-  for(let c=0;c<buffer.numberOfChannels;c++){
-   const data=buffer.getChannelData(c);
-   for(let j=0;j<edge;j++){
-    data[j]*=j/edge;
-    data[end-1-j]*=j/edge;
+  const start=Math.round(lead*buffer.sampleRate/32000);
+  const overlap=Math.min(Math.round(1.2*buffer.sampleRate),Math.floor((end-start)/2));
+  // Mix the next pass into the tail once, on the sample clock. The first
+  // pass still starts at zero; every wrap resumes just after the mixed intro.
+  const channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
+  for(let j=0;j<overlap;j++){
+   const angle=Math.PI*.5*j/(overlap-1);
+   const out=Math.cos(angle),into=Math.sin(angle);
+   const tail=end-overlap+j;
+   for(const data of channels){
+    data[tail]=data[tail]*out+data[start+j]*into;
    }
   }
-  // The opening MOV starts with 192 ms of silence. Keep it on first play.
-  return {buffer,start:lead/32000,end:end/buffer.sampleRate};
+  return {buffer,start:(start+overlap)/buffer.sampleRate,end:end/buffer.sampleRate};
  }
  function cue(track,ms=0){
   if((target?.track??null)===track&&(track||ms))return;

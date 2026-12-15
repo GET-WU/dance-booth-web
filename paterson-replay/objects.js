@@ -457,9 +457,16 @@ function memoryBall(multicolour=false){
     }
     if(hasMemory>.5){
      vec2 at=.5+(.44*nv.xy+.04*n.xy)*crop;
-     float luma=dot(texture2D(memory,at).rgb,vec3(.2126,.7152,.0722));
+     vec3 portrait=texture2D(memory,at).rgb;
+     float luma=dot(portrait,vec3(.2126,.7152,.0722));
      float fade=1.-smoothstep(.38,.94,length(nv.xy));
-     light*=1.-.46*fade*(1.-sqrt(max(.0,luma)));
+     if(colours>.5){
+      // Keep the portrait legible through the moving bands, leaving the rim clear.
+      float centre=1.-smoothstep(.56,.96,length(nv.xy));
+      light=mix(light,mix(portrait,vec3(luma),.55),.86*centre);
+     }else{
+      light*=1.-.46*fade*(1.-sqrt(max(.0,luma)));
+     }
     }
     float rim=1.-smoothstep(.03,.39,face);
     vec3 warm=mix(vec3(1.,.82,.28),vec3(1.,.62,.85),colours);

@@ -4,7 +4,7 @@ import {loadShutter,playShutter} from './shutter-sound.js?v=11.4';
 import {readReplay,replayURL} from './share-replay.js?v=11.3';
 import {mountTilt} from './tilt.js?v=9.3';
 import {prepareAlbum} from './startup.js?v=11.6';
-import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=11.8';
+import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=11.10';
 import {artworkURL,entranceDuration,printMaps} from './opening.js?v=11.7';
 import {mountFlowField} from './flow-field.js?v=9.5';
 import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt,captureFrame} from './scene-copy.js?v=10.2';
@@ -87,7 +87,7 @@ let finaleBurstPending=false;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let dateStart=null,dateFade=null;
 let takeHistory=[],memoryModule,captureTask=null;
-const memories=()=>memoryModule ||= import('./memories.js?v=11.6').catch(error=>{memoryModule=null;throw error});
+const memories=()=>memoryModule ||= import('./memories.js?v=11.10').catch(error=>{memoryModule=null;throw error});
 document.body.classList.toggle('guest',!!guest);
 let historyLoad;
 function loadHistory(){
@@ -138,6 +138,7 @@ function textAt(n){
  return null;
 }
 function setPage(n,from=-1){
+ if(page===2)music?.stopRewind();
  if(sharing.open&&n!==13)cancelShare();
  if(from===13&&n===0)controller?.fadeResult?.();
  const fadingDate=from===2&&n!==2&&!reduced&&$('dateReel').style.visibility==='visible';
@@ -509,7 +510,7 @@ window.addEventListener('wheel',event=>{
  if(!wheelUsed&&Math.abs(wheelSum)>55){wheelUsed=true;if(wheelSum>0)advance();else previous()}
 },{passive:true});
 document.addEventListener('keydown',e=>{if(editing||drawer.open||sharing.open||e.repeat)return;if(page>=14 && (e.key==='Escape'||e.key==='ArrowLeft')){e.preventDefault();libraryBack();return}if(e.target.closest('button,input,video'))return;if(['ArrowRight','ArrowDown',' '].includes(e.key)){e.preventDefault();advance()}if(e.key==='ArrowLeft'||e.key==='ArrowUp'){e.preventDefault();previous()}});
-$('menu').onclick=()=>{if(busy)return;drawer.showModal();syncAdvance()};$('close').onclick=()=>drawer.close();drawer.addEventListener('close',()=>{prevTime=performance.now();syncAdvance()});
+$('menu').onclick=()=>{if(busy)return;music?.stopRewind();drawer.showModal();syncAdvance()};$('close').onclick=()=>drawer.close();drawer.addEventListener('close',()=>{prevTime=performance.now();syncAdvance()});
 [[0,'百德新街二周目'],[1,'曲目表'],...story.tracks.map(t=>[t.track+2,'0'+t.track+'　'+t.title]),[8,'某种预感'],[9,'猿粪'],[10,'06　炫彩記憶球']].forEach(([n,title])=>{const b=document.createElement('button');b.textContent=title;b.onclick=()=>{drawer.close();if(n!==page)navigate(n)};$('entries').append(b)});
 function tilt(x,y,direct=false){
  if(controller){controller.aim(x,y,direct);return}
@@ -542,7 +543,9 @@ function tick(now){
      if(!reduced)reel.animate([{opacity:0},{opacity:1}],{duration:135,easing:'ease-in-out'});
     }
     if(dateStart!==null){
-     const t=Math.min(1,(clock-dateStart)/Math.max(220,2440-dateStart));
+     const duration=Math.max(220,2440-dateStart);
+     const t=Math.min(1,(clock-dateStart)/duration);
+     music?.rewind(songs[0],duration,t);
      dateAt(.58*t+.42*t*t*(3-2*t));
      if(t===1&&clock>=2650)navigate(3);
     }
@@ -557,7 +560,7 @@ function tick(now){
 const query=new URLSearchParams(location.search);
 const start=query.get('scene')==='06'?10:!guest&&query.get('scene')==='memory'?9:0;
 const boot=window.coverBoot;
-const display=import('./display.js?v=11.7').catch(()=>null);
+const display=import('./display.js?v=11.10').catch(()=>null);
 await boot.styles;
 boot.begin();
 const fonts=Promise.allSettled([document.fonts.load('800 18px "Recap Latin"','TRACK 06'),
@@ -592,7 +595,7 @@ try{
  document.body.classList.add('live-model');
 }catch(error){
  console.info('使用三維模型定格預覽',error.message);
- const {flatGallery}=await import('./still-display.js?v=11.7');
+ const {flatGallery}=await import('./still-display.js?v=11.10');
  controller=flatGallery(stage,poses);
  controller.photo(5,printMaps[5]);
 }

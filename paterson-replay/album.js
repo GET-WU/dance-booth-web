@@ -442,7 +442,13 @@ function endHistory(){
  if(historyUrl)URL.revokeObjectURL(historyUrl);historyUrl='';v.hidden=true;
  $('historyCanvas').hidden=true;$('historyPlay').hidden=true;
 }
-function libraryPath(id){return id?'#/gallery/'+encodeURIComponent(id):'#/gallery'}
+// The short entry shares assets via <base>. Keep gallery navigation on the
+// current entry, including any query parameters used to open the album.
+function libraryPath(id){
+ const url=new URL(location.href);
+ url.hash=id?'#/gallery/'+encodeURIComponent(id):'#/gallery';
+ return url.href;
+}
 function pushLibrary(take,thumbnail){
  if(guest)return;
  const path=libraryPath(take?.id);history.pushState({patersonLibrary:true},'',path);

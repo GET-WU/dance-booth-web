@@ -1,7 +1,7 @@
 // Keep two streaming decoders for the entire album. GainNodes provide continuous
 // volume control on phones where HTMLMediaElement.volume is read-only.
 export const albumMusic = Object.fromEntries(['opening','01','02','03','04','05','ending']
- .map((name,i)=>[i,'music/'+name+'.m4a?v=11.0']));
+ .map((name,i)=>[i,'music/'+name+'.m4a?v=11.5']));
 
 export function sceneSong(page,mode){
  if(page<2)return 0;

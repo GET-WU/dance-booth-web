@@ -1,3 +1,4 @@
+import {cachedFile} from './asset-cache.js?v=11.5';
 import {FilesetResolver, ImageSegmenter} from './vendor/vision/vision_bundle.mjs';
 function surface(w, h) {
   if(typeof document==='undefined')return new OffscreenCanvas(w,h);
@@ -70,15 +71,28 @@ async function unpackModel(stream){
 }
 async function modelBytes(report){
  const compact=typeof DecompressionStream==='function'&&typeof TransformStream==='function';
- const path=compact?'./vendor/vision/head-planes.bin':'./vendor/vision/head.tflite';
- const response=await fetch(new URL(path,import.meta.url));
- if(!response.ok)throw Error('未能載入顯影工具。');
+ // Only static model weights enter this cache. Photos never pass through it.
+ const path=compact?'./vendor/vision/head-planes.bin?v=11.5':'./vendor/vision/head.tflite';
+ const url=new URL(path,import.meta.url);
+ const cached=await cachedFile(url);
+ if(cached){
+  try{return await decodeWeights(new Response(cached),compact,report)}
+  catch{} // Re-fetch and replace a damaged entry.
+ }
+ const response=await fetch(url,{cache:'force-cache'});
+ if(!response.ok||response.status===206)throw Error('未能載入顯影工具。');
+ const chunks=[];
+ const bytes=await decodeWeights(response,compact,report,chunks);
+ if(chunks.length)await cachedFile(url,await new Blob(chunks).arrayBuffer());
+ return bytes;
+}
+async function decodeWeights(response,compact,report,chunks){
  const total=Number(response.headers.get('content-length'));
  let stream=response.body;
  if(stream&&typeof TransformStream==='function'){
   let received=0,reported=0;
   stream=stream.pipeThrough(new TransformStream({transform(chunk,controller){
-   received+=chunk.byteLength;controller.enqueue(chunk);
+   chunks?.push(chunk);received+=chunk.byteLength;controller.enqueue(chunk);
    if(total&&received-reported>=262144){report(.78*Math.min(1,received/total));reported=received}
   }}));
  }
@@ -86,12 +100,35 @@ async function modelBytes(report){
  report(.78);return data;
 }
 
+// Fetch the selected SIMD or scalar runtime alongside the model, not after it.
+// Save the validated public runtime only after the segmenter starts successfully.
+async function runtimeFiles(){
+ const files=await FilesetResolver.forVisionTasks(new URL('./vendor/vision/wasm',import.meta.url).href);
+ const url=files.wasmBinaryPath;
+ const cached=await cachedFile(url);
+ if(cached)return {files,url,binary:cached,cached:true};
+ const response=await fetch(url,{cache:'force-cache'});
+ if(!response.ok)throw Error('未能載入顯影工具。');
+ return {files,url,binary:await response.arrayBuffer(),cached:false};
+}
 async function createSegmenter(report) {
-  const [files,bytes]=await Promise.all([FilesetResolver.forVisionTasks(new URL('./vendor/vision/wasm',import.meta.url).href),modelBytes(report)]);
-  const model=await ImageSegmenter.createFromOptions(files, {
-    baseOptions: {modelAssetBuffer:bytes}, runningMode: 'IMAGE',
-    outputCategoryMask: true, outputConfidenceMasks: false
-  });
+  let weights=0,runtime=0;
+  const update=()=>report(weights*.65+runtime*.27);
+  const [engine,bytes]=await Promise.all([
+   runtimeFiles().then(value=>{runtime=1;update();return value}),
+   modelBytes(value=>{weights=value/.78;update()})
+  ]);
+  const blob=URL.createObjectURL(new Blob([engine.binary],{type:'application/wasm'}));
+  const options={baseOptions:{modelAssetBuffer:bytes},runningMode:'IMAGE',
+   outputCategoryMask:true,outputConfidenceMasks:false};
+  let model;
+  try{
+   model=await ImageSegmenter.createFromOptions({...engine.files,wasmBinaryPath:blob},options);
+   if(!engine.cached)await cachedFile(engine.url,engine.binary);
+  }catch{
+   // Preserve the native loader on engines that disallow WASM via blob URLs.
+   model=await ImageSegmenter.createFromOptions(engine.files,options);
+  }finally{URL.revokeObjectURL(blob)}
   // Initialise the inference graph before the shutter, including the first invocation.
   try{report(.92);model.segment(surface(256,256),()=>{});report(1);return model}catch(error){model.close();throw error}
 }

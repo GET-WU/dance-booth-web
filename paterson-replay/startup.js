@@ -1,9 +1,14 @@
+import {cachedFile} from './asset-cache.js?v=11.5';
 // Retain the encoded bytes, not seven songs' worth of uncompressed PCM.
 // A stalled connection can resume at the first missing byte on a Range server.
-function mediaFile(url,type,expected){
+function mediaFile(url,type,expected,persist){
  const parts=[];
  let offset=0,tag=null;
  return async report=>{
+  if(persist&&!offset){
+   const cached=await cachedFile(url);
+   if(cached?.byteLength===expected)return URL.createObjectURL(new Blob([cached],{type}));
+  }
   const abort=new AbortController();
   let idle;
   function heartbeat(){
@@ -45,6 +50,7 @@ function mediaFile(url,type,expected){
    if(offset!==expected)throw Error('檔案長度唔啱 '+url);
    const blob=new Blob(parts,{type});
    parts.length=offset=0;
+   if(persist)await cachedFile(url,await blob.arrayBuffer());
    return URL.createObjectURL(blob);
   }catch(error){
    if(offset>=expected)parts.length=offset=0;
@@ -53,7 +59,7 @@ function mediaFile(url,type,expected){
  };
 }
 
-const songSizes=[3250984,2632872,3438070,2420863,3513567,4153639,815752];
+const songSizes=[419378,533149,413025,475288,481129,529810,404270];
 export async function prepareAlbum({boot,tracks,songs,music,shutter,memories,video,artwork}){
  const status=document.getElementById('loadStatus'),retry=document.getElementById('loadRetry');
  const tasks=[];
@@ -63,9 +69,9 @@ export async function prepareAlbum({boot,tracks,songs,music,shutter,memories,vid
  }
  const graphics=job('相片',600000,artwork);
  const click=job('快門聲',23199,()=>music.prepareEffect(shutter));
- const portrait=memories&&job('顯影工具',10500000,async report=>(await memories()).preparePortrait(report));
+ const portrait=memories&&job('顯影工具',8894000,async report=>(await memories()).preparePortrait(report));
  const files=tracks.map((url,i)=>{
-  const fetchSong=mediaFile(url,'audio/mp4',songSizes[i]);
+  const fetchSong=mediaFile(url,'audio/mp4',songSizes[i],!!memories);
   return job('配樂',songSizes[i],async report=>{
    songs[i]=await fetchSong(report);
    if(i===0)music.prepareOpening(songs[0]);
@@ -75,7 +81,7 @@ export async function prepareAlbum({boot,tracks,songs,music,shutter,memories,vid
   let movie;
   files.splice(1,0,job('片尾',5998446,async report=>{
    const m=await memories();
-   movie??=mediaFile(m.defaultClip,'video/mp4',5998446);
+   movie??=mediaFile(m.defaultClip,'video/mp4',5998446,true);
    m.setPreparedClip(await movie(report));
   }));
  }

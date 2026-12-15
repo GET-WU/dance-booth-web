@@ -75,8 +75,8 @@ export async function prepareAlbum({boot,tracks,songs,music,shutter,memories,vid
    songs[i]=await music.prepareTrack(await fetchSong(report),frames,lead);
   });
  });
- const projector=mediaFile('music/projector.m4a?v=11.11','audio/mp4',25158,!!memories);
- files.unshift(job('過片聲',25158,async report=>music.prepareProjector(await projector(report))));
+ const projector=mediaFile('music/projector-switch.m4a?v=11.12','audio/mp4',25147,!!memories);
+ files.unshift(job('過片聲',25147,async report=>music.prepareProjector(await projector(report))));
  if(memories){
   const still=mediaFile('art/encore-start.jpg?v=11.11','image/jpeg',76327,true);
   files.unshift(job('顯影首幀',76327,async report=>{

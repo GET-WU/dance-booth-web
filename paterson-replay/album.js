@@ -3,8 +3,8 @@ import {burstConfetti} from './confetti.js?v=11.3';
 import {loadShutter,playShutter} from './shutter-sound.js?v=11.4';
 import {readReplay,replayURL} from './share-replay.js?v=11.3';
 import {mountTilt} from './tilt.js?v=9.3';
-import {prepareAlbum} from './startup.js?v=11.6';
-import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=11.10';
+import {prepareAlbum} from './startup.js?v=11.11';
+import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=11.11';
 import {artworkURL,entranceDuration,printMaps} from './opening.js?v=11.7';
 import {mountFlowField} from './flow-field.js?v=9.5';
 import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt,captureFrame} from './scene-copy.js?v=10.2';
@@ -87,7 +87,7 @@ let finaleBurstPending=false;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let dateStart=null,dateFade=null;
 let takeHistory=[],memoryModule,captureTask=null;
-const memories=()=>memoryModule ||= import('./memories.js?v=11.10').catch(error=>{memoryModule=null;throw error});
+const memories=()=>memoryModule ||= import('./memories.js?v=11.11').catch(error=>{memoryModule=null;throw error});
 document.body.classList.toggle('guest',!!guest);
 let historyLoad;
 function loadHistory(){
@@ -266,7 +266,7 @@ async function processShot(m,frame){
  const job=new AbortController();captureTask=job;
  let recipe;
  try{
-  if(clip.readyState<2||clip.getAttribute('src')!==source)await m.readyForCapture(clip,source);
+  await m.readyForCapture(clip,source);
   if(epoch!==stamp||job.signal.aborted)return;
   const photo=frame.toDataURL('image/jpeg',.9);
   recipe=await m.headRecipe(frame);
@@ -310,6 +310,7 @@ const firstCaptureDelayMs=800;
 function enterCamera(){
  if(waiting||busy||drawer.open)return;
  const id=++askId;
+ if(!guest&&mode!=='replay')primeMovie();
  const acquisition=guest||mode==='replay'?null:frontCamera().then(stream=>{
   if(id!==askId||document.hidden){stream?.getTracks().forEach(t=>t.stop());return {}}
   live=stream;
@@ -354,7 +355,14 @@ async function cameraEntry(id,acquisition){
     await pause(32);
    }
    if(id!==askId)return;
-   preview.classList.add('preview-on');$('replayHint').textContent='';
+   preview.classList.add('preview-on');$('replayHint').textContent='準備緊片尾…';
+   try{await captureTools.readyForCapture(clip,captureTools.defaultClip)}
+   catch{
+    if(id===askId){cameraRetry();$('replayHint').textContent='片尾未準備好，撳「開相機」再試。'}
+    return;
+   }
+   if(id!==askId||page!==11)return;
+   $('replayHint').textContent='';
    if(mode==='retake')$('shutter').hidden=false;
    else{
     music?.cue(null,firstCaptureDelayMs);
@@ -545,7 +553,7 @@ function tick(now){
     if(dateStart!==null){
      const duration=Math.max(220,2440-dateStart);
      const t=Math.min(1,(clock-dateStart)/duration);
-     music?.rewind(songs[0],duration,t);
+     music?.rewind(duration,t);
      dateAt(.58*t+.42*t*t*(3-2*t));
      if(t===1&&clock>=2650)navigate(3);
     }
@@ -560,7 +568,7 @@ function tick(now){
 const query=new URLSearchParams(location.search);
 const start=query.get('scene')==='06'?10:!guest&&query.get('scene')==='memory'?9:0;
 const boot=window.coverBoot;
-const display=import('./display.js?v=11.10').catch(()=>null);
+const display=import('./display.js?v=11.11').catch(()=>null);
 await boot.styles;
 boot.begin();
 const fonts=Promise.allSettled([document.fonts.load('800 18px "Recap Latin"','TRACK 06'),
@@ -600,6 +608,14 @@ try{
  controller.photo(5,printMaps[5]);
 }
 await media;
+const captureTools=media&&!guest?await memories():null;
+const movieGestures=['touchend','click','keydown'];
+function primeMovie(){
+ for(const type of movieGestures)document.removeEventListener(type,primeMovie,true);
+ captureTools.readyForCapture(clip,captureTools.defaultClip).catch(()=>{}); // recheck before capture
+}
+if(captureTools)for(const type of movieGestures)
+ document.addEventListener(type,primeMovie,{capture:true,passive:true});
 await new Promise(resolve=>requestAnimationFrame(resolve));
 boot.ready();
 $('albumLoader').hidden=true;

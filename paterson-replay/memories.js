@@ -18,6 +18,13 @@ const loadImage=url=>new Promise((ok,fail)=>{const im=new Image();im.onload=()=>
 // The owner player prepares the same template and model used by capture.
 export let defaultClip='encore.mp4?v=11.6';
 export function setPreparedClip(url){defaultClip=url}
+// Extracted from encore.mp4 at t=0. A paused mobile decoder can retain a
+// different frame even after currentTime has been reset to zero.
+let firstFrame;
+export async function prepareFirstFrame(blob){
+ const url=URL.createObjectURL(blob);
+ try{firstFrame=await loadImage(url)}finally{URL.revokeObjectURL(url)}
+}
 const headTools=()=>import('./head-client.js?v=11.5');
 let trackPromise;
 function loadTrack(){
@@ -33,29 +40,35 @@ export function warmFinale(video,source){
  prepareClip(video,source);
  if(source===defaultClip)preparePortrait().catch(()=>{});
 }
-// Decode the template and load the portrait model before arming the shutter.
-export async function readyForCapture(video,source){
+// Share one short decode between the first gesture and the camera button.
+// Check the actual frame state even when loadeddata or seeked never fires.
+const pendingFrames=new WeakMap();
+export function readyForCapture(video,source){
+ const pending=pendingFrames.get(video);
+ if(pending)return pending;
+ const task=decodeStart(video,source).finally(()=>pendingFrames.delete(video));
+ pendingFrames.set(video,task);
+ return task;
+}
+async function decodeStart(video,source){
  prepareClip(video,source);
- const decoded=video.readyState>=2?Promise.resolve():new Promise((resolve,reject)=>{
-  const done=event=>{
-   clearTimeout(timer);clearTimeout(prime);video.pause();
-   video.removeEventListener('loadeddata',done);video.removeEventListener('error',done);
-   if(event.type==='loadeddata')resolve();else reject(Error('片尾素材未能載入。'));
-  };
-  const timer=setTimeout(()=>done({type:'timeout'}),30000);
-  const prime=setTimeout(()=>{video.muted=true;video.play().catch(()=>{})},800);
-  video.addEventListener('loadeddata',done);video.addEventListener('error',done);
- });
- try{
-  await Promise.all([decoded,source===defaultClip?preparePortrait():null]);
- }finally{video.pause()}
- if(video.currentTime!==0){
-  await new Promise((resolve,reject)=>{
-   const finish=()=>{clearTimeout(timer);video.removeEventListener('seeked',finish);resolve()};
-   const timer=setTimeout(()=>{video.removeEventListener('seeked',finish);reject(Error('片頭未能就位。'))},6000);
-   video.addEventListener('seeked',finish);video.currentTime=0;
-  });
+ const deadline=performance.now()+6000;
+ const hasFrame=()=>video.readyState>=2&&video.videoWidth&&video.videoHeight;
+ async function waitUntil(ready){
+  while(!ready()){
+   if(video.error||performance.now()>=deadline)throw Error('片尾素材未能載入。');
+   await new Promise(resolve=>setTimeout(resolve,32));
+  }
  }
+ if(!hasFrame()){
+  video.muted=true;
+  try{
+   video.play().catch(()=>{}); // preload may still succeed if play is denied
+   await waitUntil(hasFrame);
+  }finally{video.pause()}
+ }
+ if(video.currentTime!==0)video.currentTime=0;
+ await waitUntil(()=>!video.seeking&&hasFrame()&&video.currentTime<1/30);
 }
 export async function headRecipe(frame){
  const [tools,track]=await Promise.all([headTools(),loadTrack()]);
@@ -156,15 +169,17 @@ export async function compose({canvas,video,photo,source,recipe=null,record=true
   if(!w||!h)throw Error('讀唔到影片尺寸。');
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   const g=canvas.getContext('2d');
-  function paint(time){
-   fit(g,video,w,h);
+  function paint(time,background=video){
+   fit(g,background,w,h);
    if(recipe?.track){drawHead(g,pic,recipe.track,time,w,h);return}
    const size=w*.225;g.save();g.translate(w-size*.69,h-size*.78);g.rotate(-.065);
    g.fillStyle='#fff7df';g.fillRect(-size*.55,-size*.55,size*1.1,size*1.19);
    g.drawImage(pic,-size*.5,-size*.5,size,size);g.restore();
   }
-  paint(showProof?0:video.currentTime);
-  if(showProof){await until(showProof(canvas));await play()}
+  if(showProof){
+   paint(0,firstFrame);
+   await until(showProof(canvas));await play();
+  }else paint(video.currentTime);
   if(record&&canvas.captureStream&&window.MediaRecorder){try{
    stream=canvas.captureStream(30);
    if(audio?.output)for(const t of audio.output.stream.getAudioTracks())stream.addTrack(t.clone());

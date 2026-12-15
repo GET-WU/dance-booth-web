@@ -15,27 +15,6 @@ export function sceneSong(page,mode){
  return null;
 }
 
-// Wind the opening backwards under a rising reel whine, then brake at the last date.
-// Read the decoded track in place without changing the music used on the cover.
-function rewindSound(context,opening){
- const rate=context.sampleRate,buffer=context.createBuffer(1,Math.round(1.8*rate),rate);
- const out=buffer.getChannelData(0),tape=opening.getChannelData(0);
- let cursor=Math.floor(12*rate),phase=0;
- for(let i=0;i<out.length;i++){
-  const t=i/out.length;
-  const speed=Math.min(1,.24+t*9,.18+(1-t)*6)*(.84+.16*t);
-  const next=cursor-(1+6*speed),end=Math.floor(next);
-  let sum=0;
-  for(let j=Math.floor(cursor);j>end;j--)sum+=tape[j];
-  const reverse=sum/(Math.floor(cursor)-end);
-  cursor=next;
-  phase+=2*Math.PI*(95+225*speed)/rate;
-  const motor=.055*Math.sin(phase)+.032*Math.sin(phase*3+.5*Math.sin(phase/10));
-  out[i]=Math.min(1,t*42,(1-t)*16)*(motor+.48*reverse);
- }
- return buffer;
-}
-
 export function createSoundtrack(onState=()=>{}){
  const Context=window.AudioContext||window.webkitAudioContext;
  let context;
@@ -96,14 +75,18 @@ export function createSoundtrack(onState=()=>{}){
   feedback();
  }
  let rewindBuffer,rewindNode;
+ // Bell & Howell 2580 16 mm projector, Oldome (CC0).
+ // https://freesound.org/people/Oldome/sounds/864881/
+ async function prepareProjector(blob){
+  rewindBuffer=await context.decodeAudioData(await blob.arrayBuffer());
+ }
  function stopRewind(){
   if(!rewindNode)return;
   rewindNode.stop();rewindNode=null;
  }
- function rewind(opening,ms,progress){
+ function rewind(ms,progress){
   if(progress>=1){stopRewind();return}
   if(rewindNode||paused||context.state!=='running')return;
-  rewindBuffer??=rewindSound(context,opening.buffer);
   rewindNode=context.createBufferSource();
   rewindNode.buffer=rewindBuffer;
   rewindNode.playbackRate.value=rewindBuffer.duration*1000/ms;
@@ -118,5 +101,5 @@ export function createSoundtrack(onState=()=>{}){
  function effect(play){
   if(!paused&&context.state==='running')play(context);
  }
- return {context,prepareTrack,cue,rewind,stopRewind,setPaused,effect,prepareEffect:load=>load(context)};
+ return {context,prepareTrack,prepareProjector,cue,rewind,stopRewind,setPaused,effect,prepareEffect:load=>load(context)};
 }

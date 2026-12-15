@@ -75,7 +75,14 @@ export async function prepareAlbum({boot,tracks,songs,music,shutter,memories,vid
    songs[i]=await music.prepareTrack(await fetchSong(report),frames,lead);
   });
  });
+ const projector=mediaFile('music/projector.m4a?v=11.11','audio/mp4',25158,!!memories);
+ files.unshift(job('過片聲',25158,async report=>music.prepareProjector(await projector(report))));
  if(memories){
+  const still=mediaFile('art/encore-start.jpg?v=11.11','image/jpeg',76327,true);
+  files.unshift(job('顯影首幀',76327,async report=>{
+   const m=await memories();
+   await m.prepareFirstFrame(await still(report));
+  }));
   const soundtrack=mediaFile('music/encore.m4a?v=11.6','audio/mp4',184046,true);
   files.unshift(job('片尾原聲',184046,async report=>{
    const m=await memories();
@@ -129,9 +136,8 @@ export async function prepareAlbum({boot,tracks,songs,music,shutter,memories,vid
  boot.report(99);
  if(memories){
   const m=await memories();
-  for(;;){
-   try{await m.readyForCapture(video,m.defaultClip);break}
-   catch(error){console.warn(error);await retryTask()}
-  }
+  // Some embedded players defer decoding a hidden video until a gesture.
+  // The complete movie is already local. Only the shutter needs a decoded frame.
+  m.prepareClip(video,m.defaultClip);
  }
 }

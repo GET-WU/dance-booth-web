@@ -239,7 +239,10 @@ export function developPrint(snapshot,print){
   const from=print.imageWindow(),to=ending.getBoundingClientRect();
   ending.classList.add('proof-expand');
   const box=(left,top,width,height)=>({left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
-  expansion=source.animate([box(from.left-to.left,from.top-to.top,from.width,from.height),box(0,0,to.width,to.height)],
+  // Start with the same top square as the print, then return to the player's framing.
+  expansion=source.animate([
+   {...box(from.left-to.left,from.top-to.top,from.width,from.height),objectPosition:'50% 0%'},
+   {...box(0,0,to.width,to.height),objectPosition:getComputedStyle(source).objectPosition}],
    {duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:340,easing:'cubic-bezier(.65,0,.25,1)'});
   expansion.finished.then(close,()=>{});
   resolveReveal?.();resolveReveal=null;

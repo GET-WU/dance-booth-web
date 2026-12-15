@@ -1,7 +1,7 @@
 import {tiltAngle} from './tilt.js?v=9.3';
 import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat} from './opening.js?v=11.7';
 import * as T from './vendor/three.module.js';
-import {makeDisplay} from './objects.js?v=11.7';
+import {makeDisplay} from './objects.js?v=11.10';
 
 import {highlightPass} from './highlight-pass.js?v=8.2';
 
@@ -314,6 +314,8 @@ export function gallery(host,settings,editing=false){
  let feed=null,feedStart=0,frameToken=0,photoKey='';
  function setFeed(map){
   const old=feed;feed=map;livePlane.material.map=map||barePrint;
+  // Only the saved portrait belongs in the orb, never the camera or film canvas.
+  orb.userData.setMemory(map && photoKey ? map : null);
   livePlane.material.needsUpdate=true;feedBlend.value=map?0:1;feedStart=performance.now();old?.dispose();
  }
  function cameraFeed(video){
@@ -327,7 +329,8 @@ export function gallery(host,settings,editing=false){
   const texture=new T.CanvasTexture(canvas);
   texture.colorSpace=T.SRGBColorSpace;
   crop(texture,canvas.width,canvas.height);
-  texture.offset.y=(1-texture.repeat.y)*.78;
+  // Texture coordinates start at the bottom. Keep the top edge of the frame.
+  texture.offset.y=1-texture.repeat.y;
   setFeed(texture);
  }
  const loader=new T.TextureLoader();

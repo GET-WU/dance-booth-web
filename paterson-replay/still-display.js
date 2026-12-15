@@ -17,13 +17,14 @@ export function flatGallery(host,settings){
  cards.slice(1).forEach(el=>el.classList.add('coated-print'));
  const frame=cards[5],live=document.createElement('video');live.playsInline=true;live.muted=true;live.className='baked-photo';live.hidden=true;frame.append(live);
  still.classList.add('baked-track');orb.classList.add('baked-orb');
+ const orbPhoto=new Image();orbPhoto.alt='';orbPhoto.className='orb-photo';orb.append(orbPhoto);
  frame.classList.add('memory-print');
  const overlay=new Image();overlay.className='baked-photo';overlay.hidden=true;frame.append(overlay);
  const film=document.createElement('canvas');film.className='baked-photo';film.hidden=true;frame.append(film);
  function showFilm(source){
   const size=Math.min(source.width,source.height);
   film.width=film.height=size;
-  film.getContext('2d').drawImage(source,(source.width-size)/2,(source.height-size)*.22,size,size,0,0,size,size);
+  film.getContext('2d').drawImage(source,(source.width-size)/2,0,size,size,0,0,size,size);
   live.hidden=true;overlay.hidden=true;film.hidden=false;
  }
  let rewind=0,opening=0,entry=0;
@@ -140,6 +141,7 @@ export function flatGallery(host,settings){
  function photo(n,url){photos[n]=url;let im=cards[n-1].querySelector('.baked-photo');if(!im){im=new Image();im.className='baked-photo';cards[n-1].append(im)}im.src=url;showStill()}
  function cameraFeed(video){live.hidden=!video;live.srcObject=video?.srcObject||null;if(video){overlay.hidden=true;live.play().catch(()=>{})}else live.pause()}
  function printPhoto(url){
+  if(url)orbPhoto.src=url;else orbPhoto.removeAttribute('src');
   overlay.style.opacity='';overlay.style.filter='';
   overlay.hidden=!url;if(url){overlay.src=url;live.hidden=true}
  }

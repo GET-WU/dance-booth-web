@@ -1,6 +1,6 @@
 import {tiltAngle} from './tilt.js?v=9.3';
-import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat,artworkURL} from './opening.js?v=11.6';
-import {compositePrints} from './print-fallback.js?v=11.6';
+import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat,artworkURL} from './opening.js?v=11.7';
+import {compositePrints} from './print-fallback.js?v=11.7';
 
 // These are transparent studio renders of the same meshes, used on devices without WebGL.
 const prints=['art/print-01.webp','art/print-02.webp','art/print-03.webp','art/print-04.webp','art/print-05.webp','art/print-06.webp'];

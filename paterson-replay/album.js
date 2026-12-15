@@ -87,7 +87,7 @@ let finaleBurstPending=false;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let dateStart=null,dateFade=null;
 let takeHistory=[],memoryModule,captureTask=null;
-const memories=()=>memoryModule ||= import('./memories.js?v=11.11').catch(error=>{memoryModule=null;throw error});
+const memories=()=>memoryModule ||= import('./memories.js?v=11.13').catch(error=>{memoryModule=null;throw error});
 document.body.classList.toggle('guest',!!guest);
 let historyLoad;
 function loadHistory(){
@@ -621,6 +621,7 @@ boot.ready();
 $('albumLoader').hidden=true;
 $('player').inert=editing;
 setPage(start);mountFlowField();requestAnimationFrame(tick);
+captureTools?.clearTestTakes();
 if(!editing&&!guest&&location.hash.startsWith('#/gallery'))loadHistory().then(restoreLibrary);
 
 if(editing){

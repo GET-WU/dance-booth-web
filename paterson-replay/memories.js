@@ -12,7 +12,34 @@ function database(){
 export async function saveTake(take){const db=await database();await new Promise((ok,fail)=>{
  const tx=db.transaction('takes','readwrite');tx.objectStore('takes').put(take);tx.oncomplete=ok;tx.onerror=()=>fail(tx.error);tx.onabort=()=>fail(tx.error)
 })}
-export async function listTakes(){const db=await database();return new Promise((ok,fail)=>{const r=db.transaction('takes').objectStore('takes').getAll();r.onsuccess=()=>ok(r.result.sort((a,b)=>b.created-a.created));r.onerror=()=>fail(r.error)})}
+// Fixed end of the test gallery. A device may first open this release days
+// later, after saving more takes in the previous version.
+const galleryCutoff=Date.parse('2026-12-15T20:18:25+08:00');
+const expired=take=>Number.isFinite(take.created)&&take.created<=galleryCutoff;
+let cleanup;
+export function clearTestTakes(){
+ return cleanup??=database().then(db=>new Promise((resolve,reject)=>{
+  const tx=db.transaction('takes','readwrite');
+  tx.oncomplete=()=>resolve();
+  tx.onabort=()=>reject(tx.error);
+  const request=tx.objectStore('takes').openCursor();
+  request.onsuccess=()=>{
+   const cursor=request.result;
+   if(!cursor)return;
+   if(expired(cursor.value))cursor.delete();
+   cursor.continue();
+  };
+ })).catch(error=>{cleanup=null;console.warn('未能清理舊記憶球',error)});
+}
+export async function listTakes(){
+ await clearTestTakes();
+ const db=await database();
+ return new Promise((ok,fail)=>{
+  const r=db.transaction('takes').objectStore('takes').getAll();
+  r.onsuccess=()=>ok(r.result.filter(t=>!expired(t)).sort((a,b)=>b.created-a.created));
+  r.onerror=()=>fail(r.error);
+ });
+}
 export {captureFrame} from './scene-copy.js?v=10.2';
 const loadImage=url=>new Promise((ok,fail)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=fail;im.src=url});
 // The owner player prepares the same template and model used by capture.

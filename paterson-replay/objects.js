@@ -1,4 +1,4 @@
-import {artworkURL,printMaps} from './opening.js?v=11.2';
+import {artworkURL,printMaps} from './opening.js?v=11.6';
 import * as T from './vendor/three.module.js';
 import {story} from './story-data.js?v=9.4';
 
@@ -514,7 +514,7 @@ function studioEnvironment(renderer){
 }
 export function makeDisplay(renderer){
  const environment=studioEnvironment(renderer);
- const catalog=new T.TextureLoader().load(new URL('./art/easy-ride.jpg',import.meta.url).href);catalog.colorSpace=T.SRGBColorSpace;
+ const catalog=new T.TextureLoader().load(new URL('./art/easy-ride.webp',import.meta.url).href);catalog.colorSpace=T.SRGBColorSpace;
  const jewel=cdCase();
  // One colour-managed texture per photograph, shared by the single print and the group.
  const loader=new T.TextureLoader(),photographs={};
@@ -660,6 +660,7 @@ export function makeDisplay(renderer){
    const g=new T.Group(),photo=print(n);g.add(photo);
    if(n===1){photo.rotation.set(-.055,-.17,.075);return g}
    const prop=({2:speaker,3:carousel,4:wing,5:memoryBall})[n]();g.add(prop);
+   if(n===5)prop.userData.setMemory(photographs[5]);
    // Keep each cluster on two distinct depth planes. The full wing sits over the lower paper margin.
    const layouts={
      2:{photo:[.14,-.11,.93,.215,1.52],prop:[-.88,1.64,-.70,.13,.23,-.10,.86]},

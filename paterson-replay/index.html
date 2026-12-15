@@ -83,7 +83,7 @@ window.coverBoot=(()=>{
  }
  const styles=Promise.all([link('stylesheet','album.css?v=11.6',6),link('stylesheet','poster-art.css?v=8.5',4)]);
  styles.catch(failed);
- for(const [path,weight] of [['album.js?v=11.7',7],['vendor/three.module.js',18],['display.js?v=11.7',5],['objects.js?v=11.7',5]])
+ for(const [path,weight] of [['album.js?v=11.8',7],['vendor/three.module.js',18],['display.js?v=11.7',5],['objects.js?v=11.7',5]])
   link('modulepreload',path,weight).catch(()=>{});
  return {styles,report,failed,begin(){clearTimeout(timer);retry.hidden=true;retry.onclick=null;report(5)},ready(){clearTimeout(timer);report(100)}};
 })();
@@ -109,4 +109,4 @@ window.coverBoot=(()=>{
 </dialog>
 <section id="collection" class="library-page" hidden aria-labelledby="libraryTitle"><div class="library-head"><button id="closeGallery" class="pill">返回</button><span>百德新街 / Gallery</span></div><div class="library-body"><h2 id="libraryTitle">炫彩記憶球</h2><div id="grid"></div></div></section>
 <section id="historyViewer" class="library-page screening" hidden aria-label="記憶球播放"><div class="library-head"><button id="closeViewer" class="pill">返回 Gallery</button><span id="takeNumber"></span></div><div class="movie-frame"><canvas id="historyCanvas" hidden></canvas><video id="historyClip" playsinline controls hidden></video><button id="historyPlay" class="pill" hidden>播放</button></div></section>
-<script type="module">import('./album.js?v=11.7').catch(error=>{console.error(error);coverBoot.failed()})</script><div id="toast" role="status" hidden></div></body></html>
+<script type="module">import('./album.js?v=11.8').catch(error=>{console.error(error);coverBoot.failed()})</script><div id="toast" role="status" hidden></div></body></html>

@@ -3,9 +3,9 @@ import {burstConfetti} from './confetti.js?v=11.3';
 import {loadShutter,playShutter} from './shutter-sound.js?v=11.4';
 import {readReplay,replayURL} from './share-replay.js?v=11.3';
 import {mountTilt} from './tilt.js?v=9.3';
-import {prepareAlbum} from './startup.js?v=11.5';
-import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=11.5';
-import {artworkURL,entranceDuration,printMaps} from './opening.js?v=11.2';
+import {prepareAlbum} from './startup.js?v=11.6';
+import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=11.6';
+import {artworkURL,entranceDuration,printMaps} from './opening.js?v=11.6';
 import {mountFlowField} from './flow-field.js?v=9.5';
 import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt,captureFrame} from './scene-copy.js?v=10.2';
 import {story} from './story-data.js?v=9.4';
@@ -39,17 +39,10 @@ const editing=!guest&&new URLSearchParams(location.search).get('layout')==='1';
 const poses=poseSettings();
 if(editing){document.body.classList.add('pose-edit');$('player').inert=true}
 const songs=[];
-const music=editing?null:createSoundtrack(state=>{
- const button=$('sound');
- button.hidden=!state;
- button.textContent=state==='loading'?'載入配樂中…':state==='failed'?'重試配樂':'開聲';
-});
-// The document gesture handler also covers the sound button. Calling load()
-// a second time on click would discard the pending media request on WebKit.
+const music=editing?null:createSoundtrack(state=>{$('sound').hidden=!state});
 function cuePage(n,duration){
  const track=sceneSong(n,mode);
- const next=n===2?songs[1]:track!==null&&track<6?songs[track+1]:null;
- return music?.cue(songs[track]||null,duration,next);
+ music?.cue(songs[track]||null,duration);
 }
 const dateLabels=[];
 for(let day=Date.UTC(2026,11,19);day>=Date.UTC(2026,7,10);day-=86400000){
@@ -94,7 +87,7 @@ let finaleBurstPending=false;
 let live=null,cutTimer=0,askId=0,waiting=false,mode=guest?'guest':'first',latest=guest?{photo:guest.photo}:null;
 let dateStart=null,dateFade=null;
 let takeHistory=[],memoryModule,captureTask=null;
-const memories=()=>memoryModule ||= import('./memories.js?v=11.5').catch(error=>{memoryModule=null;throw error});
+const memories=()=>memoryModule ||= import('./memories.js?v=11.6').catch(error=>{memoryModule=null;throw error});
 document.body.classList.toggle('guest',!!guest);
 let historyLoad;
 function loadHistory(){
@@ -203,10 +196,9 @@ function afterTextExit(action,destination){
  const fade=fadeCopy(text,page===13?360:210);
  const exit=fade?(page===13?360:210):0;
  const entrance=reduced||destination===11&&mode==='retake'?0:entranceDuration(destination);
- const song=destination===2||destination===undefined?null:cuePage(destination,exit+entrance);
+ if(destination!==2&&destination!==undefined)cuePage(destination,exit+entrance);
  busy=true;syncAdvance();const stamp=epoch;
- // Start decoding at the exit cue, but never trap a silent phone between pages.
- Promise.all([fade?.finished,song&&Promise.race([song,pause(450)])]).then(()=>{
+ Promise.resolve(fade?.finished).then(()=>{
   if(epoch!==stamp)return;
   busy=false;action();
  }).finally(()=>{fade?.cancel();if(epoch===stamp)busy=false});
@@ -247,7 +239,7 @@ async function takePicture(){
 }
 function clearReview(){
  pendingShot=null;$('reviewActions').hidden=true;$('proof').hidden=true;
- $('ending').classList.remove('proof-active','proof-manual');
+ $('ending').classList.remove('proof-active');
 }
 function reviewShot(m,frame,message=''){
  pendingShot={m,frame};
@@ -256,7 +248,6 @@ function reviewShot(m,frame,message=''){
  $('ending').classList.add('proof-active');$('proof').hidden=false;
  $('proofTitle').textContent=m?'用呢張相？':message;if(message&&m)showToast('compose-failed',message);
  $('shakeHint').textContent='';$('reviewActions').hidden=false;
- $('playClip').hidden=true;
 }
 $('shootAgain').onclick=()=>{if(pendingShot){mode='retake';enterCamera()}};
 $('useShot').onclick=async()=>{
@@ -265,14 +256,13 @@ $('useShot').onclick=async()=>{
  let m=shot.m;
  if(!m){try{m=await memories()}catch{return}}
  if(pendingShot!==shot)return;
- clearReview();m.primeAudio(clip);processShot(m,shot.frame);
+ clearReview();processShot(m,shot.frame);
 };
 async function processShot(m,frame){
  const stamp=epoch,source=m.defaultClip;
  $('proofTitle').textContent='';
  const lab=m.developPrint(frame,controller);proof=lab;
  const job=new AbortController();captureTask=job;
- $('playClip').hidden=true;
  let recipe;
  try{
   if(clip.readyState<2||clip.getAttribute('src')!==source)await m.readyForCapture(clip,source);
@@ -281,10 +271,7 @@ async function processShot(m,frame){
   recipe=await m.headRecipe(frame);
   if(epoch!==stamp||job.signal.aborted)return;
   const take=await m.compose({canvas:$('mixCanvas'),video:clip,photo,source,recipe,signal:job.signal,
-   showProof:lab.reveal,onBlocked:play=>{
-    lab.manual();$('playClip').textContent='播放';$('playClip').hidden=false;
-    $('playClip').onclick=()=>{play();$('playClip').hidden=true};
-   }});
+   showProof:lab.reveal});
   if(epoch!==stamp||job.signal.aborted)return;
   latest=take;takeHistory=[take,...takeHistory.filter(t=>t.id!==take.id)];
   try{await m.saveTake(take)}catch(error){console.warn('未能儲存記憶球',error);showToast('save-failed','裝置未能儲存，今次開啟期間仍可重溫。')}
@@ -384,16 +371,13 @@ function syncAdvance(){
 function advance(){
  if(!canAdvance())return;
  if(page<10){navigate(page+1);return}
- if(mode==='first'){
-  memories().then(m=>m.primeAudio(clip));
- }
  enterCamera();
 }
 function previous(){if(busy)return;if(page===14||page===15){libraryBack();return}if(page===12&&pendingShot){if(latest)setPage(13,12);else{mode='first';setPage(10,12)}return}if(page===13){mode=guest?'guest':'replay';afterTextExit(()=>setPage(10,13),10);return}if(page===11){if(mode==='retake'&&latest){setPage(13,11);return}if(!guest&&!latest)mode='first';setPage(10,11);return}if(page>0&&page<=10&&canAdvance())navigate(page-1)}
 $('leaveRetake').onclick=previous;
 $('cameraCue').onclick=advance;$('advance').onclick=advance;$('retry').onclick=enterCamera;$('shutter').onclick=takePicture;
 $('restart').onclick=()=>{if(busy)return;mode=guest?'guest':'replay';afterTextExit(()=>setPage(0,13),0)};
-$('retake').onclick=()=>{if(guest||busy)return;mode='retake';memories().then(m=>m.primeAudio(clip));enterCamera()};
+$('retake').onclick=()=>{if(guest||busy)return;mode='retake';enterCamera()};
 const sharing=$('sharing');
 let prepared=null,shareAttempt=null;
 function prepareShare(){
@@ -490,7 +474,7 @@ async function playHistory(take){
  const m=await memories();if(signal.aborted)return;
  const recipePlayer=document.createElement('video');recipePlayer.playsInline=true;
  try{
-  await m.compose({canvas:$('historyCanvas'),video:recipePlayer,source:take.source,photo:take.photo,recipe:take.recipe,record:false,signal,onBlocked:play=>{
+  await m.compose({canvas:$('historyCanvas'),video:recipePlayer,source:take.source,sound:take.sound,photo:take.photo,recipe:take.recipe,record:false,signal,onBlocked:play=>{
    $('historyPlay').hidden=false;$('historyPlay').textContent='播放';$('historyPlay').onclick=()=>{play();$('historyPlay').hidden=true}
   }});
   if(!signal.aborted){$('historyPlay').hidden=false;$('historyPlay').textContent='重播';$('historyPlay').onclick=()=>playHistory(take)}
@@ -567,7 +551,7 @@ function tick(now){
 const query=new URLSearchParams(location.search);
 const start=query.get('scene')==='06'?10:!guest&&query.get('scene')==='memory'?9:0;
 const boot=window.coverBoot;
-const display=import('./display.js?v=11.4').catch(()=>null);
+const display=import('./display.js?v=11.6').catch(()=>null);
 await boot.styles;
 boot.begin();
 const fonts=Promise.allSettled([document.fonts.load('800 18px "Recap Latin"','TRACK 06'),
@@ -579,7 +563,7 @@ async function preloadImage(src,crossOrigin=false){
  await image.decode();
 }
 async function artwork(){
- const urls=['art/acrylic-004.webp','art/easy-ride.jpg',artworkURL('art/track-lettering.webp'),...Object.values(printMaps)];
+ const urls=['art/acrylic-004.webp','art/easy-ride.webp',artworkURL('art/track-lettering.webp'),...Object.values(printMaps)];
  const poster=matchMedia('(min-aspect-ratio:1/1)').matches?'sleeve-w':'sleeve-p';
  const images=urls.map(src=>preloadImage(src,true));
  images.push(preloadImage('art/posters/'+poster+'.webp'));
@@ -592,7 +576,7 @@ async function artwork(){
  }
  await Promise.all([...images,fonts,display]);
 }
-const media=editing?null:prepareAlbum({boot,tracks:Object.values(albumMusic),songs,music,
+const media=editing?null:prepareAlbum({boot,tracks:albumMusic,songs,music,
  shutter:loadShutter,memories:guest?null:memories,video:clip,artwork});
 const view=await display;
 await fonts;
@@ -602,8 +586,9 @@ try{
  document.body.classList.add('live-model');
 }catch(error){
  console.info('使用三維模型定格預覽',error.message);
- const {flatGallery}=await import('./still-display.js?v=11.4');
+ const {flatGallery}=await import('./still-display.js?v=11.6');
  controller=flatGallery(stage,poses);
+ controller.photo(5,printMaps[5]);
 }
 await media;
 await new Promise(resolve=>requestAnimationFrame(resolve));

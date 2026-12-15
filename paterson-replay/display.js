@@ -1,7 +1,7 @@
 import {tiltAngle} from './tilt.js?v=9.3';
-import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat} from './opening.js?v=11.2';
+import {openingMs,openingPose,insertionPose,driveLayout,memoryGrid,gatherDuration,gatherStagger,gatherOrigins,entranceDuration,settledFloat} from './opening.js?v=11.6';
 import * as T from './vendor/three.module.js';
-import {makeDisplay} from './objects.js?v=11.4';
+import {makeDisplay} from './objects.js?v=11.6';
 
 import {highlightPass} from './highlight-pass.js?v=8.2';
 

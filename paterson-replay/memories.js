@@ -16,7 +16,7 @@ export async function listTakes(){const db=await database();return new Promise((
 export {captureFrame} from './scene-copy.js?v=10.2';
 const loadImage=url=>new Promise((ok,fail)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=fail;im.src=url});
 // The owner player prepares the same template and model used by capture.
-export let defaultClip='encore.mp4?v=8.6';
+export let defaultClip='encore.mp4?v=11.6';
 export function setPreparedClip(url){defaultClip=url}
 const headTools=()=>import('./head-client.js?v=11.5');
 let trackPromise;
@@ -81,12 +81,44 @@ function drawHead(g,head,track,time,w,h){
  g.drawImage(head,-width/2,-height/2,width,height);
  g.restore();
 }
-let ctx,sourceNode,output;
-export function primeAudio(video){try{
- const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
- if(!ctx){ctx=new AC();sourceNode=ctx.createMediaElementSource(video);output=ctx.createMediaStreamDestination();sourceNode.connect(ctx.destination);sourceNode.connect(output)}
- ctx.resume().catch(()=>{});
-}catch{}}
+// A silent inline video may start after development without a second gesture.
+// Play the original soundtrack on the already unlocked album clock, and
+// route the same samples into the recording. Legacy takes have embedded audio.
+let original;
+export async function prepareOriginalSound(context,blob){
+ const buffer=await context.decodeAudioData(await blob.arrayBuffer());
+ original={context,blob,buffer};
+}
+async function followVideo(video,sound,record){
+ const {context}=original;
+ const buffer=sound===original.blob?original.buffer:await context.decodeAudioData(await sound.arrayBuffer());
+ const output=record&&context.createMediaStreamDestination?.();
+ let node,offset;
+ function stop(){
+  if(!node)return;
+  node.stop();node.disconnect();node=null;
+ }
+ function sync(){
+  if(video.paused||video.ended||video.seeking||context.state!=='running'){stop();return}
+  const time=video.currentTime;
+  if(time>=buffer.duration||node&&Math.abs(time-(context.currentTime-offset))<.12)return;
+  stop();
+  node=context.createBufferSource();node.buffer=buffer;
+  node.connect(context.destination);
+  if(output)node.connect(output);
+  offset=context.currentTime-time;
+  node.start(0,time);
+ }
+ const events={playing:sync,timeupdate:sync,pause:stop,waiting:stop,seeking:stop,ended:stop};
+ for(const [name,fn] of Object.entries(events))video.addEventListener(name,fn);
+ context.addEventListener('statechange',sync);
+ return {output,close(){
+  stop();
+  for(const [name,fn] of Object.entries(events))video.removeEventListener(name,fn);
+  context.removeEventListener('statechange',sync);
+  output?.stream.getTracks().forEach(t=>t.stop());
+ }};
+}
 function fit(g,media,dw,dh){
  const w=media.videoWidth||media.naturalWidth,h=media.videoHeight||media.naturalHeight,scale=Math.max(dw/w,dh/h);
  if(w&&h)g.drawImage(media,(dw-w*scale)/2,(dh-h*scale)/2,w*scale,h*scale);
@@ -96,22 +128,23 @@ export function prepareClip(video,url){
  video.preload='auto';video.loop=false;video.src=url;video.load();
 }
 // Play the composition while recording its pixels. Browsers without an encoder keep the source and edit recipe.
-export async function compose({canvas,video,photo,source,recipe=null,record=true,onBlocked,showProof,signal}){
+export async function compose({canvas,video,photo,source,recipe=null,record=true,sound=record?original.blob:null,onBlocked,showProof,signal}){
  const objectUrl=source instanceof Blob?URL.createObjectURL(source):null;
  const url=objectUrl||source;
- prepareClip(video,url);video.muted=false;
- let stream,recorder,raf=0,frameCallback,encoded,advance,rejectAbort;
+ prepareClip(video,url);video.muted=!!sound;
+ let audio,stream,recorder,raf=0,frameCallback,encoded,advance,rejectAbort;
  const cancelled=new Promise((_,fail)=>{rejectAbort=fail});cancelled.catch(()=>{});
  const abort=()=>rejectAbort(new DOMException('Stopped','AbortError'));
  signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
  const until=p=>Promise.race([p,cancelled]);
  try{
   const pic=recipe?.headImage||await until(loadImage(recipe?.head||photo));
+  if(sound)audio=await followVideo(video,sound,record);
   const done=new Promise((ok,fail)=>{video.onended=ok;video.onerror=()=>fail(Error('片尾播放中斷'))});
   done.catch(()=>{});
   async function play(){
    try{await until(video.play())}catch(e){
-    if(e.name!=='NotAllowedError')throw e;
+    if(!onBlocked||e.name!=='NotAllowedError')throw e;
     await until(new Promise((ok,fail)=>{advance=()=>video.play().then(ok,fail);onBlocked(advance)}));
    }
   }
@@ -134,7 +167,7 @@ export async function compose({canvas,video,photo,source,recipe=null,record=true
   if(showProof){await until(showProof(canvas));await play()}
   if(record&&canvas.captureStream&&window.MediaRecorder){try{
    stream=canvas.captureStream(30);
-   if(output)for(const t of output.stream.getAudioTracks())stream.addTrack(t.clone());
+   if(audio?.output)for(const t of audio.output.stream.getAudioTracks())stream.addTrack(t.clone());
    const mime=['video/mp4','video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus'].find(v=>MediaRecorder.isTypeSupported(v));
    recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:5000000}:undefined);
    const chunks=[];encoded=new Promise(ok=>{recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onerror=()=>ok(null);recorder.onstop=()=>ok(chunks.length?new Blob(chunks,{type:recorder.mimeType}):null)});
@@ -164,8 +197,9 @@ export async function compose({canvas,video,photo,source,recipe=null,record=true
   if(record&&!movie){
    recipeSource=source instanceof Blob?source:await fetch(url).then(r=>{if(!r.ok)throw Error('片尾素材讀取失敗');return r.blob()});
   }
-  return {id:crypto.randomUUID(),created:Date.now(),photo,movie,source:recipeSource,recipe:movie?null:serialiseRecipe(recipe)};
+  return {id:crypto.randomUUID(),created:Date.now(),photo,movie,source:recipeSource,sound:recipeSource?sound:null,recipe:movie?null:serialiseRecipe(recipe)};
  }finally{
+  audio?.close();
   if(frameCallback!==undefined)video.cancelVideoFrameCallback(frameCallback);
   signal?.removeEventListener('abort',abort);cancelAnimationFrame(raf);if(recorder?.state==='recording')recorder.stop();stream?.getTracks().forEach(t=>t.stop());
   video.onended=null;video.onerror=null;video.pause();video.removeAttribute('src');video.load();if(objectUrl)URL.revokeObjectURL(objectUrl);
@@ -212,12 +246,11 @@ export function developPrint(snapshot,print){
  }
  function close(){
   if(closed)return;closed=true;stop();expansion?.cancel();resolveReveal?.();resolveReveal=null;
-  ending.classList.remove('proof-active','proof-expand','proof-manual');panel.hidden=true;
+  ending.classList.remove('proof-active','proof-expand');panel.hidden=true;
  }
  raf=requestAnimationFrame(tick);
  return {
   reveal(canvas){source=canvas;return new Promise(resolve=>{resolveReveal=resolve})},
-  manual(){if(closed)return;stop();hint.textContent='';ending.classList.add('proof-manual')},
   close
  };
 }

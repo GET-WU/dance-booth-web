@@ -75,7 +75,7 @@ export function createSoundtrack(onState=()=>{}){
   feedback();
  }
  let rewindBuffer,rewindNode;
- // Bell & Howell 2580 16 mm projector, Oldome (CC0).
+ // Bell & Howell 2580 16 mm projector, including its switch click, Oldome (CC0).
  // https://freesound.org/people/Oldome/sounds/864881/
  async function prepareProjector(blob){
   rewindBuffer=await context.decodeAudioData(await blob.arrayBuffer());
@@ -87,11 +87,20 @@ export function createSoundtrack(onState=()=>{}){
  function rewind(ms,progress){
   if(progress>=1){stopRewind();return}
   if(rewindNode||paused||context.state!=='running')return;
-  rewindNode=context.createBufferSource();
-  rewindNode.buffer=rewindBuffer;
-  rewindNode.playbackRate.value=rewindBuffer.duration*1000/ms;
-  rewindNode.connect(context.destination);
-  rewindNode.start(0,rewindBuffer.duration*progress);
+  const node=context.createBufferSource(),volume=context.createGain();
+  const duration=ms/1000,remaining=duration*(1-progress),now=context.currentTime;
+  // The former 1.98 s recording faded over its last 115 ms. Start 500 ms
+  // earlier in real time, preserving the envelope on return from the menu.
+  const fade=Math.min(duration,duration*.115/1.98+.5);
+  volume.gain.setValueAtTime(Math.min(1,remaining/fade),now);
+  if(remaining>fade)volume.gain.setValueAtTime(1,now+remaining-fade);
+  volume.gain.linearRampToValueAtTime(0,now+remaining);
+  node.buffer=rewindBuffer;
+  node.playbackRate.value=rewindBuffer.duration/duration;
+  node.connect(volume).connect(context.destination);
+  node.onended=()=>{node.disconnect();volume.disconnect()};
+  rewindNode=node;
+  node.start(now,rewindBuffer.duration*progress);
  }
  function setPaused(value){
   if(paused===value)return;

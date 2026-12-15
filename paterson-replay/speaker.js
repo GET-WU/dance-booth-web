@@ -64,8 +64,8 @@ function wovenGrille(){
  return {geometry,mat};
 }
 
-// Cast script in one relief. Curved downstrokes catch light at grazing angles.
-function nameplate(parent,material){
+// Raised brass script, independent of the brushed control knob.
+function nameplate(parent){
  const strokes=[
    [[0,12],[6,17],[11,33],[17,55],[22,63],[23,36],[22,11],[32,38],[47,65],[45,44],[39,15],[42,10],[51,16]],
    [[3,42],[4,49],[10,54],[20,52],[29,53]],
@@ -74,18 +74,51 @@ function nameplate(parent,material){
    [[97,17],[111,38],[114,42],[115,35],[122,20],[118,12],[109,10],[104,14],[111,15],[124,20],[134,32],[147,60],[145,65],[138,58],[128,14],[137,28],[146,36],[151,33],[146,14],[149,11],[157,17]],
    [[181,35],[174,39],[166,36],[158,25],[157,14],[162,10],[170,16],[182,37],[176,14],[180,11],[190,20],[202,42],[208,61],[204,64],[197,56],[187,19],[189,12],[196,12],[209,28],[220,51],[222,65],[215,62],[206,37],[202,16],[205,11],[216,17],[222,25]]
  ];
- const positions=[],normals=[];
+ // Sweep a shallow crown and rolled shoulders along each pen stroke. The
+ // broad front keeps a continuous reflection at the phone's display scale.
+ const section=[
+  [-1,-.7,-1,0],[-1,.04,-1,.06],[-.91,.32,-.79,.61],
+  [-.71,.48,-.26,.97],[0,.55,0,1],[.71,.48,.26,.97],
+  [.91,.32,.79,.61],[1,.04,1,.06],[1,-.7,1,0]
+ ];
+ const positions=[],normals=[],indices=[],stride=section.length;
+ const halfWidth=.0195;
  for(const stroke of strokes){
    const path=new T.CatmullRomCurve3(stroke.map(([x,y])=>new T.Vector3((x-111)*.00525,(y-34)*.00525,0)));
-   const tube=new T.TubeGeometry(path,stroke.length*4,.016,7,false).toNonIndexed();
-   positions.push(...tube.attributes.position.array);normals.push(...tube.attributes.normal.array);
+   const steps=stroke.length*5,base=positions.length/3;
+   for(let i=0;i<=steps;i++){
+     const p=path.getPoint(i/steps),t=path.getTangent(i/steps);
+     for(let j=0;j<stride;j++){
+       const [w,h,u,v]=section[j],k=positions.length/3;
+       positions.push(p.x+t.y*w*halfWidth,p.y-t.x*w*halfWidth,h*halfWidth);
+       normals.push(t.y*u+p.x*.74*v,-t.x*u+p.y*.6*v,v);
+       if(i&&j)indices.push(k-stride-1,k-stride,k,k-stride-1,k,k-1);
+     }
+   }
+   // Flat cut ends have independent normals, keeping the bevel crisp.
+   for(const end of [0,1]){
+     const cap=positions.length/3,t=path.getTangent(end).multiplyScalar(end?1:-1);
+     for(let j=0;j<stride;j++){
+       const k=3*(base+end*steps*stride+j);
+       positions.push(positions[k],positions[k+1],positions[k+2]);
+       normals.push(t.x,t.y,0);
+       if(j>=2){
+         if(end)indices.push(cap,cap+j-1,cap+j);
+         else indices.push(cap,cap+j,cap+j-1);
+       }
+     }
+   }
  }
  const lettering=new T.BufferGeometry();
  lettering.setAttribute('position',new T.Float32BufferAttribute(positions,3));
  lettering.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
- const shadow=mesh(parent,lettering,surface('#171410'),0,-.010,.45);
- shadow.scale.set(1.006,1.025,1.2);
- mesh(parent,lettering,material,0,0,.468);
+ lettering.setIndex(indices);
+ const backing=mesh(parent,lettering,surface('#241709',.6,.25),0,-.008,.45);
+ backing.scale.set(1.006,1.025,1);
+ const metal=new T.MeshStandardMaterial({
+   color:0xffda93,metalness:.97,roughness:.21,envMapIntensity:.69
+ });
+ mesh(parent,lettering,metal,0,0,.468);
 }
 
 export function speaker(){
@@ -102,7 +135,7 @@ export function speaker(){
    mould(end,2.676,1.17,.038,.216,.007,lip,.057,0,0,.032);
    mesh(end,grille.geometry,grille.mat,0,0,.054);
  }
- nameplate(body,brass);
+ nameplate(body);
  const control=group(body,0,.687,0);
  tube(control,.202,.208,.028,seam);
  tube(control,.173,.182,.043,brass,0,.027);

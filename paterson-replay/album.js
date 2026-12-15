@@ -5,7 +5,7 @@ import {readReplay,replayURL} from './share-replay.js?v=11.3';
 import {mountTilt} from './tilt.js?v=9.3';
 import {prepareAlbum} from './startup.js?v=11.6';
 import {albumMusic,sceneSong,createSoundtrack} from './soundtrack.js?v=11.6';
-import {artworkURL,entranceDuration,printMaps} from './opening.js?v=11.6';
+import {artworkURL,entranceDuration,printMaps} from './opening.js?v=11.7';
 import {mountFlowField} from './flow-field.js?v=9.5';
 import {fadeCopy,revealCopy,dissolveFilm,moveSurface,developSavedPrint,shakePrompt,captureFrame} from './scene-copy.js?v=10.2';
 import {story} from './story-data.js?v=9.4';
@@ -551,7 +551,7 @@ function tick(now){
 const query=new URLSearchParams(location.search);
 const start=query.get('scene')==='06'?10:!guest&&query.get('scene')==='memory'?9:0;
 const boot=window.coverBoot;
-const display=import('./display.js?v=11.6').catch(()=>null);
+const display=import('./display.js?v=11.7').catch(()=>null);
 await boot.styles;
 boot.begin();
 const fonts=Promise.allSettled([document.fonts.load('800 18px "Recap Latin"','TRACK 06'),
@@ -586,7 +586,7 @@ try{
  document.body.classList.add('live-model');
 }catch(error){
  console.info('使用三維模型定格預覽',error.message);
- const {flatGallery}=await import('./still-display.js?v=11.6');
+ const {flatGallery}=await import('./still-display.js?v=11.7');
  controller=flatGallery(stage,poses);
  controller.photo(5,printMaps[5]);
 }

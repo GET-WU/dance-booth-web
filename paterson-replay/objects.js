@@ -1,9 +1,9 @@
-import {artworkURL,printMaps} from './opening.js?v=11.6';
+import {artworkURL,printMaps} from './opening.js?v=11.7';
 import * as T from './vendor/three.module.js';
 import {story} from './story-data.js?v=9.4';
 
 import {surface,mesh,group,tube,tile,texture,outline,mould} from './model-parts.js?v=11.1';
-import {speaker} from './speaker.js?v=11.1';
+import {speaker} from './speaker.js?v=11.7';
 import {carousel} from './carousel.js?v=11.1';
 import {wing} from './wing.js?v=11.1';
 

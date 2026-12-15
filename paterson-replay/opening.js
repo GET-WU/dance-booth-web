@@ -45,6 +45,7 @@ export function settledFloat(page,age){
 }
 export function artworkURL(url){
  if(url.includes('?')||!/^(?:\.\/)?art\//.test(url))return url;
+ if(url.endsWith('/still-4.webp')||url.endsWith('/speaker-front.webp'))return url+'?v=11.7';
  return url+(url.endsWith('/still-0.webp')?'?v=11.2':'?v=11.1');
 }
 

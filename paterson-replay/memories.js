@@ -18,10 +18,10 @@ const loadImage=url=>new Promise((ok,fail)=>{const im=new Image();im.onload=()=>
 // The owner player prepares the same template and model used by capture.
 export let defaultClip='encore.mp4?v=8.6';
 export function setPreparedClip(url){defaultClip=url}
-const headTools=()=>import('./head-client.js?v=11.0');
+const headTools=()=>import('./head-client.js?v=11.5');
 let trackPromise;
 function loadTrack(){
- return trackPromise ||= fetch(new URL('./head-track.json',import.meta.url)).then(response=>{
+ return trackPromise ||= fetch(new URL('./head-track.json?v=11.5',import.meta.url)).then(response=>{
   if(!response.ok)throw Error('未能讀取舞步位置。');
   return response.json();
  }).catch(error=>{trackPromise=null;throw error});
@@ -100,7 +100,7 @@ export async function compose({canvas,video,photo,source,recipe=null,record=true
  const objectUrl=source instanceof Blob?URL.createObjectURL(source):null;
  const url=objectUrl||source;
  prepareClip(video,url);video.muted=false;
- let stream,recorder,raf=0,encoded,advance,rejectAbort;
+ let stream,recorder,raf=0,frameCallback,encoded,advance,rejectAbort;
  const cancelled=new Promise((_,fail)=>{rejectAbort=fail});cancelled.catch(()=>{});
  const abort=()=>rejectAbort(new DOMException('Stopped','AbortError'));
  signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
@@ -123,14 +123,14 @@ export async function compose({canvas,video,photo,source,recipe=null,record=true
   if(!w||!h)throw Error('讀唔到影片尺寸。');
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   const g=canvas.getContext('2d');
-  function paint(){
+  function paint(time){
    fit(g,video,w,h);
-   if(recipe?.track){drawHead(g,pic,recipe.track,video.currentTime,w,h);return}
+   if(recipe?.track){drawHead(g,pic,recipe.track,time,w,h);return}
    const size=w*.225;g.save();g.translate(w-size*.69,h-size*.78);g.rotate(-.065);
    g.fillStyle='#fff7df';g.fillRect(-size*.55,-size*.55,size*1.1,size*1.19);
    g.drawImage(pic,-size*.5,-size*.5,size,size);g.restore();
   }
-  paint();
+  paint(showProof?0:video.currentTime);
   if(showProof){await until(showProof(canvas));await play()}
   if(record&&canvas.captureStream&&window.MediaRecorder){try{
    stream=canvas.captureStream(30);
@@ -140,8 +140,25 @@ export async function compose({canvas,video,photo,source,recipe=null,record=true
    const chunks=[];encoded=new Promise(ok=>{recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onerror=()=>ok(null);recorder.onstop=()=>ok(chunks.length?new Blob(chunks,{type:recorder.mimeType}):null)});
    recorder.start(250);
   }catch{recorder=null}}
-  let paintedTime=video.currentTime;
-  function step(){if(video.currentTime!==paintedTime){paint();paintedTime=video.currentTime}raf=requestAnimationFrame(step)}step();await until(done);
+  // Use the timestamp of the presented frame. The audio clock can already
+  // be on the next pose while the decoder is still displaying this one.
+  if(typeof video.requestVideoFrameCallback==='function'){
+   const present=(_,frame)=>{
+    paint(frame.mediaTime);
+    frameCallback=video.requestVideoFrameCallback(present);
+   };
+   frameCallback=video.requestVideoFrameCallback(present);
+  }else{
+   const fps=recipe?.track?.fps||30;
+   let last=-1;
+   const step=()=>{
+    const frame=Math.floor(video.currentTime*fps);
+    if(frame!==last){paint(frame/fps);last=frame}
+    raf=requestAnimationFrame(step);
+   };
+   step();
+  }
+  await until(done);
   if(recorder?.state==='recording')recorder.stop();const movie=encoded?await encoded:null;
   let recipeSource=null;
   if(record&&!movie){
@@ -149,6 +166,7 @@ export async function compose({canvas,video,photo,source,recipe=null,record=true
   }
   return {id:crypto.randomUUID(),created:Date.now(),photo,movie,source:recipeSource,recipe:movie?null:serialiseRecipe(recipe)};
  }finally{
+  if(frameCallback!==undefined)video.cancelVideoFrameCallback(frameCallback);
   signal?.removeEventListener('abort',abort);cancelAnimationFrame(raf);if(recorder?.state==='recording')recorder.stop();stream?.getTracks().forEach(t=>t.stop());
   video.onended=null;video.onerror=null;video.pause();video.removeAttribute('src');video.load();if(objectUrl)URL.revokeObjectURL(objectUrl);
  }
